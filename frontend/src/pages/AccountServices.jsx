@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import OrderSupport from '../components/OrderSupport'
 import { Copy, Trash2 } from 'lucide-react'
 import { EmptyState, ErrorState, Loading } from '../components/Shared'
 import { useCart } from '../context/CartContext'
 import LocationPicker from '../components/LocationPicker'
+import { AddressLabelField, AddressLabelIcon } from '../components/AddressLabel'
+import { addressTitle } from '../utils/addressLabel'
+import { addressesChanged, chooseDelivery, readLocated } from '../utils/deliveryPlace'
 import PolicyLink from '../components/PolicyLink'
 import { useAuth } from '../context/AuthContext'
 import api, { errorMessage } from '../services/api'
@@ -28,45 +31,56 @@ function PageFrame({ title, intro, children }) {
   return <section className="wrap section account-service-page"><Link to="/account" className="text-link">← Account services</Link><span className="eyebrow">YOUR ACCOUNT</span><h1>{title}</h1><p>{intro}</p>{children}</section>
 }
 
+const withPlace = (form, place, address) => ({
+  ...form, latitude: place?.latitude ?? null, longitude: place?.longitude ?? null, accuracy: place?.accuracy,
+  ...(address ? { address_line2: place.accuracy > 200 ? '' : address.street, locality: address.area, city: address.city, state: address.state, pin_code: address.pin_code || form.pin_code } : {}),
+})
+
 function AddressBook() {
   const resource = useResource('/account/addresses/')
   const { user } = useAuth()
-  const blank = { recipient_name: user?.full_name || '', mobile_number: user?.phone || '', address_line1: '', address_line2: '', locality: '', city: '', state: '', pin_code: '', delivery_instructions: '', is_default: false }
-  const [form, setForm] = useState(blank)
+  const [params, setParams] = useSearchParams()
+  const blank = { label: '', landmark: '', recipient_name: user?.full_name || '', mobile_number: user?.phone || '', address_line1: '', address_line2: '', locality: '', city: '', state: '', pin_code: '', delivery_instructions: '', is_default: false }
+  // Coming from the delivery picker with a location: start with that address filled in.
+  const [located, setLocated] = useState(() => params.get('from') === 'location' ? readLocated() : null)
+  const [form, setForm] = useState(() => located ? withPlace(blank, located.place, located.address) : blank)
   const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const save = async (event) => {
     event.preventDefault(); setBusy(true); setMessage('')
     try {
-      if (editing) await api.put(`/account/addresses/${editing}/`, form)
-      else await api.post('/account/addresses/', form)
+      const details = { ...form, label: (form.label || '').trim() }
+      const { data } = editing ? await api.put(`/account/addresses/${editing}/`, details) : await api.post('/account/addresses/', details)
+      addressesChanged()
+      if (located && !editing) {
+        // The location they were delivering to now has a name, so deliver to the saved address.
+        if (data.pin_code === located.address.pin_code) chooseDelivery({ pin: data.pin_code, addressId: data.id })
+        setLocated(null); setParams({}, { replace: true })
+      }
       setForm(blank); setEditing(null); await resource.refresh()
     } catch (e) { setMessage(errorMessage(e)) } finally { setBusy(false) }
   }
-  const setPlace = (place, address) => setForm(current => ({
-    ...current, latitude: place?.latitude ?? null, longitude: place?.longitude ?? null, accuracy: place?.accuracy,
-    ...(address ? { address_line2: place.accuracy > 200 ? '' : address.street, locality: address.area, city: address.city, state: address.state, pin_code: address.pin_code || current.pin_code } : {}),
-  }))
+  const setPlace = (place, address) => setForm(current => withPlace(current, place, address))
   const edit = (address) => { setForm({ ...address }); setEditing(address.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const remove = async (id) => {
-    try { await api.delete(`/account/addresses/${id}/`); await resource.refresh() } catch (e) { setMessage(errorMessage(e)) }
+    try { await api.delete(`/account/addresses/${id}/`); addressesChanged(); await resource.refresh() } catch (e) { setMessage(errorMessage(e)) }
   }
   return <PageFrame title="My Addresses" intro="Save delivery details for a smoother checkout.">
     <form className="account-service-form" onSubmit={save}><h2>{editing ? 'Edit address' : 'Add an address'}</h2>
-      <LocationPicker value={form} onChange={setPlace} /><div className="service-form-grid">
+      <LocationPicker value={form} onChange={setPlace} />
+      <AddressLabelField key={editing || 'new'} value={form.label} onChange={(label) => setForm((current) => ({ ...current, label }))} /><div className="service-form-grid">
         {[
           ['address_line1', 'House / flat no., building'], ['address_line2', 'Street (optional)'], ['locality', 'Area'], ['landmark', 'Landmark (optional)'],
           ['city', 'Town / city'], ['pin_code', 'PIN code'], ['state', 'State'], ['recipient_name', 'Recipient name'], ['mobile_number', 'Mobile number'],
-          ['label', 'Save as (Home, Work, Other)'],
-        ].map(([key, label]) => <label className="field" key={key}><span>{label}</span><input required={!['address_line2', 'landmark', 'label'].includes(key)} maxLength={key === 'pin_code' ? 6 : 200} pattern={key === 'pin_code' ? '[1-9][0-9]{5}' : undefined} inputMode={key === 'pin_code' || key === 'mobile_number' ? 'tel' : undefined} value={form[key] || ''} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>)}
+        ].map(([key, label]) => <label className="field" key={key}><span>{label}</span><input required={!['address_line2', 'landmark'].includes(key)} maxLength={key === 'pin_code' ? 6 : 200} pattern={key === 'pin_code' ? '[1-9][0-9]{5}' : undefined} inputMode={key === 'pin_code' || key === 'mobile_number' ? 'tel' : undefined} value={form[key] || ''} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>)}
       </div>
       <label className="field"><span>Delivery instructions (optional)</span><textarea rows="2" value={form.delivery_instructions} onChange={(e) => setForm({ ...form, delivery_instructions: e.target.value })} /></label>
       <label className="check-field"><input type="checkbox" checked={form.is_default} onChange={(e) => setForm({ ...form, is_default: e.target.checked })} /> Make this my default address</label>
       {message && <ErrorState message={message} />}
       <div className="form-actions"><button className="button primary" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Add address'}</button>{editing && <button type="button" className="button secondary" onClick={() => { setEditing(null); setForm(blank) }}>Cancel</button>}</div>
     </form>
-    {resource.error ? <ErrorState message={resource.error} /> : resource.loading ? <Loading /> : list(resource.data).length ? <div className="service-record-list">{list(resource.data).map((address) => <article className="service-record" key={address.id}><div><h2>{address.recipient_name} {address.is_default && <span className="status status-delivered">Default</span>}</h2><p>{address.mobile_number}<br />{address.address_line1}{address.address_line2 && `, ${address.address_line2}`}<br />{address.locality}, {address.city}, {address.state} {address.pin_code}</p>{address.delivery_instructions && <small>{address.delivery_instructions}</small>}</div><div className="service-record-actions"><button className="button secondary small" onClick={() => edit(address)}>Edit</button><button className="icon-button" aria-label={`Delete address for ${address.recipient_name}`} onClick={() => remove(address.id)}><Trash2 size={17} /></button></div></article>)}</div> : <p className="muted">No saved addresses yet.</p>}
+    {resource.error ? <ErrorState message={resource.error} /> : resource.loading ? <Loading /> : list(resource.data).length ? <div className="service-record-list">{list(resource.data).map((address) => <article className="service-record" key={address.id}><div><h2 className="address-title"><AddressLabelIcon label={address.label} size={17} /> {addressTitle(address)} {address.is_default && <span className="status status-delivered">Default</span>}</h2><p>{address.recipient_name} · {address.mobile_number}<br />{address.address_line1}{address.address_line2 && `, ${address.address_line2}`}<br />{address.locality}, {address.city}, {address.state} {address.pin_code}</p>{address.delivery_instructions && <small>{address.delivery_instructions}</small>}</div><div className="service-record-actions"><button className="button secondary small" onClick={() => edit(address)}>Edit</button><button className="icon-button" aria-label={`Delete address ${addressTitle(address)}`} onClick={() => remove(address.id)}><Trash2 size={17} /></button></div></article>)}</div> : <p className="muted">No saved addresses yet.</p>}
   </PageFrame>
 }
 
