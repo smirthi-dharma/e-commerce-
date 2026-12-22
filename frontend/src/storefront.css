@@ -19,7 +19,8 @@
 .pandiyan-store .search-box button { min-height:38px; background:transparent; color:var(--green-dark); padding:6px 9px; font-size:12px; }
 .pandiyan-store .search-box .search-clear { color:#69736a; display:grid; place-items:center; padding:5px; }
 .search-suggestions { position:absolute; top:55px; left:0; right:0; padding:15px; border:1px solid var(--line); border-radius:14px; background:white; box-shadow:0 12px 40px #16302122; z-index:110; }
-.search-suggestions > strong { display:block; font-size:12px; color:#647064; margin-bottom:8px; }
+.search-suggestions .search-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; color:#647064; margin-bottom:8px; }
+.search-suggestions .search-heading button { width:auto; min-height:36px; padding:6px 10px; font-size:12px; font-weight:700; color:var(--green-dark); }
 .search-suggestions :is(a,button) { width:100%; min-height:46px; display:flex; align-items:center; gap:10px; padding:10px 4px; border:0; background:white; text-align:left; font-size:13px; border-radius:6px; }
 .search-suggestions :is(a,button):hover { background:#f2f7ee; }
 .search-suggestions span { flex:1; }.search-suggestions p { font-size:13px; }.search-suggestions button > svg:last-child { margin-left:auto; }
