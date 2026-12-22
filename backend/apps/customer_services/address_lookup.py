@@ -89,10 +89,13 @@ class AddressLookupSerializer(serializers.Serializer):
 
 class AddressLookupView(APIView):
     """POST, not GET, so a customer's location never ends up in a web address or access log."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]  # guests choose where to deliver before signing in
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "address_lookup"
     serializer_class = AddressLookupSerializer
+
+    def get_throttles(self):
+        self.throttle_scope = "address_lookup" if self.request.user.is_authenticated else "address_lookup_guest"
+        return super().get_throttles()
 
     def post(self, request):
         serializer = AddressLookupSerializer(data=request.data)

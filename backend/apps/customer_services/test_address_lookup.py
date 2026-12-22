@@ -66,8 +66,14 @@ class AddressLookupTests(TestCase):
             self.assertFalse(self.lookup([place("street", "Madurai Road")]).data["found"])
         self.urlopen.assert_not_called()
 
-    def test_needs_sign_in_and_valid_coordinates_and_is_limited(self):
-        self.assertEqual(self.lookup(client=APIClient()).status_code, 401)
+    def test_guests_can_look_up_their_area_with_a_lower_limit(self):
+        guest = APIClient()
+        self.assertTrue(self.lookup([place("street", "Madurai Road")], client=guest).data["found"])
+        statuses = [self.lookup(client=guest).status_code for _ in range(10)]
+        self.assertEqual((statuses[8], statuses[9]), (200, 429))
+        self.assertEqual(self.lookup().status_code, 200)  # signed-in customers have their own limit
+
+    def test_needs_valid_coordinates_and_is_limited(self):
         for bad in ["", "abc", "91", "nan"]:
             self.assertEqual(self.lookup(latitude=bad).status_code, 400, bad)
         self.assertEqual([self.lookup().status_code for _ in range(20)][-1], 429)

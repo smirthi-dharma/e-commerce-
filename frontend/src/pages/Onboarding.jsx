@@ -2,7 +2,7 @@ import { ArrowRight, Check, Gift, LocateFixed, MapPin, Mic, Truck } from 'lucide
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import StoreLogo from '../components/StoreLogo'
-import { readPin } from '../components/StorefrontTools'
+import { chooseDelivery, readLocated, readPin } from '../utils/deliveryPlace'
 import { useAuth } from '../context/AuthContext'
 import { findMyAddress } from '../services/address'
 import { joinAddress } from '../utils/location'
@@ -64,8 +64,9 @@ export default function Onboarding() {
   const submitPin = (event) => {
     event.preventDefault(); setPinMessage('')
     if (pinCodes?.length && !pinCodes.includes(pin)) { setPinMessage('We don’t deliver to this PIN yet. You can still browse the store.'); return }
-    try { localStorage.setItem('pandiyan_pin', pin) } catch { /* Optional storage. */ }
-    window.dispatchEvent(new CustomEvent('store:delivery-changed', { detail: { pin } }))
+    // Keep the location picked before signing up, unless this PIN is for somewhere else.
+    const located = readLocated()
+    chooseDelivery({ pin, located: located?.address.pin_code === pin ? located : null })
     setStep(2)
   }
 

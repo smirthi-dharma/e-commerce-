@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import api from '../services/api'
+import { forgetLocated } from '../utils/deliveryPlace'
 
 const AuthContext = createContext(null)
 
@@ -43,6 +44,7 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('sm_access')
       localStorage.removeItem('sm_refresh')
       localStorage.removeItem('sm_user')
+      forgetLocated()
       setUser(null)
     }
   }

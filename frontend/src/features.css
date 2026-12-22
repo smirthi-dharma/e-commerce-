@@ -53,3 +53,31 @@
 .wallet-redeem strong { display: block; color: var(--ink); font-size: 15px; }
 .wallet-redeem small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .wallet-redeem .button { flex: none; white-space: nowrap; }
+
+/* Address names (Home, Office, Other) and the delivery picker's saved addresses. */
+.address-label-field { min-width: 0; margin: 0 0 14px; padding: 0; border: 0; }
+.address-label-field legend { margin-bottom: 8px; padding: 0; color: #53665a; font-size: 13px; font-weight: 700; }
+.address-label-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.address-label-options label { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 1px solid #ccd5c4; border-radius: 999px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.address-label-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.address-label-options label.selected { border-color: var(--green); background: var(--mint); color: var(--green-dark); }
+.address-label-options label:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
+.address-label-field .field { margin-top: 12px; }
+.address-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.address-title svg { flex: none; color: var(--green); }
+.delivery-picker .delivery-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.delivery-picker > span, .delivery-picker small { min-width: 0; }
+.delivery-picker small svg { flex: none; }
+.delivery-dialog .delivery-locate { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
+.delivery-dialog .location-pin { margin-top: 12px; }
+.delivery-dialog .notice { margin: 12px 0 0; }
+.delivery-addresses { display: grid; gap: 8px; margin-top: 20px; }
+.delivery-addresses-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+.delivery-addresses-head a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--green); font-size: 13px; font-weight: 700; }
+.delivery-dialog .delivery-addresses input { margin: 0; }
+.delivery-address { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); text-align: left; }
+.delivery-address:hover, .delivery-address[aria-pressed="true"] { border-color: var(--green); background: var(--mint); }
+.delivery-address svg { flex: none; margin-top: 1px; color: var(--green); }
+.delivery-address > span { flex: 1; min-width: 0; }
+.delivery-address strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.delivery-address small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
