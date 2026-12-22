@@ -6,6 +6,18 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/store-icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#176b45" />
+    <script>
+      // Match the saved appearance before the storefront bundle loads.
+      {
+        let mode
+        try { mode = localStorage.getItem('pandiyan_appearance') } catch {}
+        const root = document.documentElement
+        root.dataset.appearance = mode === 'dark' || mode === 'light' ? mode : 'system'
+        const dark = mode === 'dark' || (root.dataset.appearance === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        root.dataset.theme = dark ? 'dark' : 'light'
+        root.style.colorScheme = root.dataset.theme
+      }
+    </script>
     <link rel="preload" href="/fonts/lato-700.ttf" as="font" type="font/ttf" crossorigin />
     <meta name="description" content="Shop groceries, clothing, toiletries, perfume and everyday essentials at Pandiyan Stores." />
     <title>Pandiyan Stores | For you and your family</title>

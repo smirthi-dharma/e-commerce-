@@ -1,3 +1,4 @@
+import { ThemePicker } from '../components/Appearance'
 import StoreLogo from '../components/StoreLogo'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Gift, Leaf, Menu, ShoppingBasket, UserRound, WalletCards, X } from 'lucide-react'
@@ -94,6 +95,7 @@ export default function StoreLayout() {
         <Link to="/" className="brand"><span className="store-emblem"><StoreLogo /></span><span>Pandiyan<span className="brand-store">stores</span><small>YOUR EVERYDAY, DELIVERED</small></span></Link>
         <Link to="/referrals" className="mobile-referral-cta"><Gift size={17} /><span>Refer & Earn</span></Link><DeliveryPicker store={store} unavailable={Boolean(storeSettingsError)} />
         <StoreSearch />
+        <ThemePicker />
         <div className="header-actions"><Link to="/wallet" className="header-wallet" aria-label="Open wallet"><WalletCards size={21} /><small>{user ? (wallet ? money(wallet.balance) : '—') : 'Wallet'}</small></Link>
           <Link to="/account" className="account-action" aria-label="Open profile"><UserRound size={20} /><span>{user ? user.first_name || 'Account' : 'Sign in'}</span></Link>
           <button type="button" onClick={() => setCartOpen(true)} className="cart-action" aria-haspopup="dialog" aria-label={`Open cart with ${count} items`}><ShoppingBasket size={21} /><span>My cart<small aria-live="polite">{count ? `${count} ${count === 1 ? 'item' : 'items'} · ${money(subtotal)}` : 'Your next good thing'}</small></span></button>
