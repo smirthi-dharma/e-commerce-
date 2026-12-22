@@ -8,6 +8,13 @@ import { deletionContact } from './DeleteAccount'
 
 const safeDestination = (state) => typeof state?.from === 'string' && state.from.startsWith('/') && !state.from.startsWith('//') ? state.from : null
 
+function authLink(pathname, referral, reseller) {
+  const codes = new URLSearchParams()
+  if (referral?.trim()) codes.set('ref', referral.trim())
+  if (reseller?.trim()) codes.set('reseller', reseller.trim())
+  return { pathname, search: codes.toString() }
+}
+
 // Where to go after signing in: new customers see the welcome steps first.
 export function afterSignIn(user, destination) {
   if (user && user.onboarding_completed === false) return ['/welcome', { replace: true, state: { from: destination || '/' } }]
@@ -32,6 +39,7 @@ function useSignIn(endpoint) {
 
 // Everyone signs in here with a mobile number and password: customers, staff and delivery partners.
 export function Login() {
+  const [params] = useSearchParams()
   const [form, setForm] = useState({ phone: '', password: '' })
   const { signIn, error, busy, location } = useSignIn('/auth/login/')
   return <AuthFrame title="Welcome back" intro="Sign in with your mobile number and password.">
@@ -41,7 +49,7 @@ export function Login() {
       {error && <div className="notice error" role="alert">{error}</div>}
       <button className="button primary full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
-    <p className="auth-switch">New to Pandiyan Stores? <Link to="/register" state={location.state}>Create an account</Link></p>
+    <p className="auth-switch">New to Pandiyan Stores? <Link to={authLink('/register', params.get('ref'), params.get('reseller'))} state={location.state}>Create an account</Link></p>
     <p className="auth-switch">Forgot your password? Call the store on <a href={`tel:${deletionContact.phone}`}>{deletionContact.phone}</a></p>
   </AuthFrame>
 }
@@ -68,7 +76,7 @@ export function Register() {
       <button className="button primary full" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
     </form>
     <p className="auth-terms">By continuing you agree to our <Link to="/terms-and-conditions">Terms</Link> and <Link to="/privacy-policy">Privacy Policy</Link>.</p>
-    <p className="auth-switch">Already have an account? <Link to="/login" state={location.state}>Sign in</Link></p>
+    <p className="auth-switch">Already have an account? <Link to={authLink('/login', referral, reseller)} state={location.state}>Sign in</Link></p>
   </AuthFrame>
 }
 
