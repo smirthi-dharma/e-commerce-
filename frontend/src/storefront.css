@@ -22,6 +22,7 @@
 .search-suggestions > strong { display:block; font-size:12px; color:#647064; margin-bottom:8px; }
 .search-suggestions :is(a,button) { width:100%; min-height:46px; display:flex; align-items:center; gap:10px; padding:10px 4px; border:0; background:white; text-align:left; font-size:13px; border-radius:6px; }
 .search-suggestions :is(a,button):hover { background:#f2f7ee; }
+.search-suggestions [role="option"][aria-selected="true"] { background:#e5f4e7; color:#15482c; box-shadow:inset 3px 0 #237644; }
 .search-suggestions span { flex:1; }.search-suggestions p { font-size:13px; }.search-suggestions button > svg:last-child { margin-left:auto; }
 .pandiyan-store .header-actions { gap:22px; flex-shrink:0; }.pandiyan-store .account-action { font-size:13px; }
 .pandiyan-store .cart-action { border-radius:10px; background:var(--green); color:white; padding:13px 16px; min-width:110px; gap:10px; font-size:13px; }
@@ -412,3 +413,8 @@
  /* Keep the section heading available to assistive technology. */
  .discovery-store .discovery-heading { display:block; position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
+
+.order-customer-actions > .reorder-result { grid-column:1 / -1; }
+.reorder-feedback { margin-top:10px; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+.reorder-feedback p { margin:0; }
+.reorder-feedback ul { margin:6px 0; padding-left:20px; }

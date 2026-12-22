@@ -1,5 +1,6 @@
+import { suggestionAction } from '../utils/searchNavigation'
 import { recordActivity } from '../services/activity'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ChevronDown, Clock3, MapPin, Mic, MicOff, Search, X } from 'lucide-react'
 import api from '../services/api'
@@ -58,6 +59,10 @@ function useVoiceSearch(onFinal) {
 export function StoreSearch() {
   const navigate = useNavigate()
   const location = useLocation()
+  const listId = useId()
+  const searchInput = useRef(null)
+  const activeOption = useRef(null)
+  const [activeIndex, setActiveIndex] = useState(-1)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [results, setResults] = useState([])
@@ -65,6 +70,7 @@ export function StoreSearch() {
   const [recent, setRecent] = useState(() => { try { const list = JSON.parse(localStorage.getItem('pandiyan_searches') || '[]'); return Array.isArray(list) ? list.filter(x => typeof x === 'string').slice(0, 5) : [] } catch { return [] } })
   useEffect(() => { setQuery(new URLSearchParams(location.search).get('search') || ''); setOpen(false) }, [location])
   useEffect(() => {
+    if (!open) setActiveIndex(-1)
     if (!open || !query.trim()) { setResults([]); setStatus(''); return }
     const controller = new AbortController()
     setStatus('Searching…')
@@ -79,10 +85,73 @@ export function StoreSearch() {
   const remember = (term) => { const next = [term, ...recent.filter(x => x !== term)].slice(0, 5); setRecent(next); try { localStorage.setItem('pandiyan_searches', JSON.stringify(next)) } catch { /* Storage is optional. */ } }
   const search = (term) => { const text = term.trim(); if (text) { remember(text); recordActivity('search') }; setOpen(false); navigate(`/products${text ? `?search=${encodeURIComponent(text)}` : ''}`) }
   const voice = useVoiceSearch((text) => { setQuery(text); search(text) })
-  return <div className="store-search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }} onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}>
-    <form className="search-box" role="search" onSubmit={e => { e.preventDefault(); search(query) }}><input aria-label="Search products" aria-controls={open ? 'search-suggestions' : undefined} placeholder="Search for milk, rice, everyday essentials…" value={query} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true) }} />{query && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => setQuery('')}><X size={16} /></button>}{voice.supported && <button type="button" className={`search-tool${voice.listening ? ' listening' : ''}`} aria-label={voice.listening ? 'Stop voice search' : 'Search by voice'} aria-pressed={voice.listening} onClick={() => { setOpen(false); voice.listening ? voice.stop() : voice.start() }}>{voice.listening ? <MicOff size={19} /> : <Mic size={19} />}</button>}<button type="submit" aria-label="Search products"><Search size={21} aria-hidden="true" /></button></form>
+  const suggestions = query.trim() ? results : recent.length ? recent : ['Rice', 'Milk', 'Snacks']
+  const activeId = open && suggestions[activeIndex] != null ? `${listId}-${activeIndex}` : undefined
+  useEffect(() => {
+    activeOption.current?.scrollIntoView({ block: 'nearest' })
+  }, [activeId])
+
+  const onKeyDown = event => {
+    if (event.target !== searchInput.current && event.key !== 'Escape') return
+    const action = suggestionAction(event, activeIndex, suggestions.length)
+    if (!action || (!open && action.type !== 'move')) return
+    event.preventDefault()
+    if (action.type === 'close') {
+      setOpen(false)
+      setActiveIndex(-1)
+    } else if (action.type === 'select') {
+      activeOption.current?.click()
+    } else {
+      setOpen(true)
+      setActiveIndex(action.index)
+    }
+  }
+
+  const optionProps = index => ({
+    id: `${listId}-${index}`,
+    ref: index === activeIndex ? activeOption : null,
+    role: 'option',
+    'aria-selected': index === activeIndex,
+    tabIndex: -1,
+  })
+
+  return <div className="store-search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }} onKeyDown={onKeyDown}>
+    <form className="search-box" role="search" onSubmit={e => { e.preventDefault(); search(query) }}>
+      <input
+        ref={searchInput}
+        role="combobox"
+        aria-label="Search products"
+        aria-expanded={open}
+        aria-autocomplete="list"
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={activeId}
+        placeholder="Search for milk, rice, everyday essentials…"
+        value={query}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onBlur={() => setActiveIndex(-1)}
+        onChange={e => { setQuery(e.target.value); setActiveIndex(-1); setOpen(true) }}
+      />
+      {query && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => { setQuery(''); searchInput.current?.focus() }}><X size={16} /></button>}
+      {voice.supported && <button type="button" className={`search-tool${voice.listening ? ' listening' : ''}`} aria-label={voice.listening ? 'Stop voice search' : 'Search by voice'} aria-pressed={voice.listening} onClick={() => { setOpen(false); voice.listening ? voice.stop() : voice.start() }}>{voice.listening ? <MicOff size={19} /> : <Mic size={19} />}</button>}
+      <button type="submit" aria-label="Search products"><Search size={21} aria-hidden="true" /></button>
+    </form>
     {(voice.listening || voice.error) && <div className="voice-panel" role="status"><span className="voice-dot">{voice.error ? <MicOff size={20} /> : <Mic size={20} />}</span><p>{voice.error || (voice.heard ? `“${voice.heard}”` : 'Listening… say what you need')}{!voice.error && <small>For example “tomato”, “ponni rice” or “பால்”</small>}</p>{voice.error ? <button type="button" className="text-button" onClick={voice.clearError}>OK</button> : <div className="voice-langs" role="group" aria-label="Voice search language">{VOICE_LANGUAGES.map(lang => <button type="button" key={lang.code} aria-pressed={voice.language === lang.code} onClick={() => voice.switchLanguage(lang.code)}>{lang.label}</button>)}</div>}</div>}
-    {open && <div className="search-suggestions" id="search-suggestions"><strong>{query.trim() ? 'Matching products' : recent.length ? 'Recent searches' : 'Find your everyday favourites'}</strong>{status && <p role="status">{status}</p>}{query.trim() ? results.map(p => <Link key={p.id} to={`/products/${p.id}`} onClick={() => { remember(query.trim()); setOpen(false) }}><Search size={16} /><span>{p.name}</span><small>{money(p.price)}</small></Link>) : (recent.length ? recent : ['Rice', 'Milk', 'Snacks']).map(term => <button type="button" key={term} onClick={() => search(term)}><Clock3 size={16} />{term}<ArrowRight size={14} /></button>)}</div>}
+    {open && <div className="search-suggestions" id="search-suggestions">
+      <strong>{query.trim() ? 'Matching products' : recent.length ? 'Recent searches' : 'Find your everyday favourites'}</strong>
+      {status && <p role="status">{status}</p>}
+      <div id={listId} role="listbox" aria-label="Search suggestions" onMouseDown={e => e.preventDefault()}>
+        {query.trim() ? suggestions.map((product, index) => (
+          <Link key={product.id} {...optionProps(index)} to={`/products/${product.id}`} onClick={() => { remember(query.trim()); setOpen(false) }}>
+            <Search size={16} /><span>{product.name}</span><small>{money(product.price)}</small>
+          </Link>
+        )) : suggestions.map((term, index) => (
+          <button type="button" key={term} {...optionProps(index)} onClick={() => search(term)}>
+            <Clock3 size={16} />{term}<ArrowRight size={14} />
+          </button>
+        ))}
+      </div>
+    </div>}
   </div>
 }
 
