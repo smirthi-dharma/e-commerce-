@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ArrowRight, Minus, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, Heart, Minus, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { DeliverySummary, EmptyState, ErrorState, ProductPrice, ProductImage, WholesaleNudge, YouSave } from '../components/Shared'
 import PolicyLink from '../components/PolicyLink'
@@ -9,9 +9,39 @@ import { useCart } from '../context/CartContext'
 import api, { errorMessage } from '../services/api'
 import { lineTotal, listTotal } from '../utils/cart'
 import { deliveryQuote } from '../utils/delivery'
+import { useAuth } from '../context/AuthContext'
+import { saveToWishlist } from '../services/wishlist'
 
 export default function Cart({ drawer = false }) {
   const { items, setQuantity, remove, subtotal, syncProduct, syncMessage, reloadSavedCart } = useCart()
+  const { user } = useAuth()
+  const pendingSave = useRef(null)
+  const [savingId, setSavingId] = useState(null)
+  const [feedback, setFeedback] = useState(null)
+  useEffect(() => () => { pendingSave.current?.abort() }, [user?.id])
+
+  const saveForLater = async item => {
+    if (pendingSave.current) return
+    const controller = new AbortController()
+    pendingSave.current = controller
+    setSavingId(item.id)
+    setFeedback(null)
+    try {
+      await saveToWishlist(item.id, controller.signal)
+      if (controller.signal.aborted) return
+      remove(item.id)
+      if (drawer) window.dispatchEvent(new Event('store:wishlist-changed'))
+      setFeedback({ message: `${item.name} saved to your wishlist.` })
+    } catch (exception) {
+      if (!controller.signal.aborted) setFeedback({ error: true, message: errorMessage(exception) })
+    } finally {
+      pendingSave.current = null
+      setSavingId(null)
+    }
+  }
+  const wishlistNotice = feedback && (feedback.error
+    ? <ErrorState message={feedback.message} />
+    : <p role="status" className="notice success">{feedback.message} <Link className="text-link" to="/account/wishlist">View wishlist</Link></p>)
   const [availability, setAvailability] = useState({})
   const [error, setError] = useState('')
   const [refreshVersion, setRefreshVersion] = useState(0)
@@ -53,7 +83,7 @@ export default function Cart({ drawer = false }) {
     }))
     return () => { current = false }
   }, [cartIds, refreshVersion])
-  if (!items.length) return <section className="wrap section"><EmptyState title="Your basket is waiting" body="Add a few everyday favourites and they’ll show up here." /></section>
+  if (!items.length) return <section className="wrap section">{wishlistNotice || (user && <Link className="text-link" to="/account/wishlist">View wishlist</Link>)}<EmptyState title="Your basket is waiting" body="Add a few everyday favourites and they’ll show up here." /></section>
   const stockIssues = items.filter((item) => {
     const latest = availability[item.id]
     return latest && !latest.loading && !latest.error && (!latest.product || item.quantity > latest.product.stock)
@@ -61,5 +91,57 @@ export default function Cart({ drawer = false }) {
   const refreshing = (!deliverySettings && !error) || items.some((item) => !availability[item.id] || availability[item.id]?.loading)
   const belowMinimum = !deliveryQuote(subtotal, deliverySettings).eligible
   const availabilityError = (!deliverySettings && Boolean(error)) || items.some((item) => availability[item.id]?.error)
-  return <section className={`wrap section cart-page${drawer ? ' drawer-cart-page' : ''}`}><div className="section-heading"><div><span className="eyebrow">YOUR SHOPPING</span><h1>Your basket</h1></div><Link className="text-link" to="/products">Continue shopping</Link></div><p className={`fine-print${drawer ? ' drawer-policy-note' : ''}`}>Delivery PIN eligibility, minimum order value and delivery charges are shown in our <PolicyLink className="text-link" policy="delivery">Delivery Policy</PolicyLink>.</p>{syncMessage && <div role="status"><p>{syncMessage}</p><button className="button secondary" onClick={reloadSavedCart}>Reload saved basket</button></div>}{error && <ErrorState message={error} />}{stockIssues.length > 0 && <div className="notice error" role="alert">Stock changed for one or more items. Update the quantity to the available amount or remove unavailable items before checkout.</div>}{availabilityError && <button type="button" className="button secondary" onClick={() => setRefreshVersion((version) => version + 1)}>Retry availability check</button>}<div className="cart-layout"><div className="cart-items">{items.map((item) => { const latest = availability[item.id]?.product; const available = latest?.stock ?? 0; return <article className="cart-item" key={item.id}><div className="cart-thumb"><ProductImage product={item} /></div><div className="cart-item-name"><Link to={`/products/${item.id}`}>{item.name}</Link><ProductPrice product={item} /><WholesaleNudge product={item} quantity={item.quantity} />{availability[item.id] && !availability[item.id].loading && <small className={available ? 'stock-ok' : 'stock-note'}>{latest ? `${available} available now` : availability[item.id].error ? 'Availability could not be checked' : 'No longer available'}</small>}</div><div className="quantity-control compact"><button type="button" aria-label={`Decrease ${item.name} quantity`} onClick={() => setQuantity(item.id, item.quantity - 1)}><Minus size={14} /></button><span>{item.quantity}</span><button type="button" aria-label={`Increase ${item.name} quantity`} disabled={availability[item.id]?.loading || !latest || item.quantity >= available} onClick={() => setQuantity(item.id, item.quantity + 1)}><Plus size={14} /></button></div><strong>₹{(lineTotal(item)).toFixed(2)}</strong><button className="icon-button" aria-label={`Remove ${item.name}`} onClick={() => remove(item.id)}><Trash2 size={17} /></button></article>})}</div><aside className="summary-card"><h2>Order summary</h2><Link className="text-link" to="/account/shopping-lists">Save as a shopping list</Link><DeliverySummary subtotal={subtotal} settings={deliverySettings} /><YouSave amount={listTotal(items) - subtotal} /><p>Final price and stock are checked securely when you place the order.</p>{refreshing || stockIssues.length > 0 || availabilityError || belowMinimum ? <button type="button" className="button primary full" disabled>{refreshing ? 'Checking availability…' : availabilityError ? 'Retry availability check' : belowMinimum ? 'Add items to meet the minimum' : 'Update basket to continue'}</button> : <Link className="button primary full" to="/checkout">Continue to checkout <ArrowRight size={16} /></Link>}</aside></div>{stockIssues.length > 0 && <BasketAlternatives category={stockIssues[0].category} excluded={cartIds} />}</section>
+  return <section className={`wrap section cart-page${drawer ? ' drawer-cart-page' : ''}`}>
+    <div className="section-heading">
+      <div><span className="eyebrow">YOUR SHOPPING</span><h1>Your basket</h1></div>
+      <Link className="text-link" to="/products">Continue shopping</Link>
+    </div>
+    <p className={`fine-print${drawer ? ' drawer-policy-note' : ''}`}>Delivery PIN eligibility, minimum order value and delivery charges are shown in our <PolicyLink className="text-link" policy="delivery">Delivery Policy</PolicyLink>.</p>
+    {syncMessage && <div role="status"><p>{syncMessage}</p><button className="button secondary" onClick={reloadSavedCart}>Reload saved basket</button></div>}
+    {error && <ErrorState message={error} />}
+    {wishlistNotice}
+    {stockIssues.length > 0 && <div className="notice error" role="alert">Stock changed for one or more items. Update the quantity to the available amount or remove unavailable items before checkout.</div>}
+    {availabilityError && <button type="button" className="button secondary" onClick={() => setRefreshVersion((version) => version + 1)}>Retry availability check</button>}
+    <div className="cart-layout">
+      <div className="cart-items">
+        {items.map(item => {
+          const latest = availability[item.id]?.product
+          const available = latest?.stock ?? 0
+          const saving = savingId === item.id
+          return <article className="cart-item" key={item.id}>
+            <div className="cart-thumb"><ProductImage product={item} /></div>
+            <div className="cart-item-name">
+              <Link to={`/products/${item.id}`}>{item.name}</Link>
+              <ProductPrice product={item} />
+              <WholesaleNudge product={item} quantity={item.quantity} />
+              {availability[item.id] && !availability[item.id].loading && <small className={available ? 'stock-ok' : 'stock-note'}>{latest ? `${available} available now` : availability[item.id].error ? 'Availability could not be checked' : 'No longer available'}</small>}
+              {user
+                ? <button type="button" className="save-later" aria-label={`Save ${item.name} for later`} disabled={savingId !== null} onClick={() => saveForLater(item)}>
+                    <Heart size={15} aria-hidden="true" />{saving ? 'Saving…' : 'Save for later'}
+                  </button>
+                : <Link className="save-later" to="/login" state={{ from: '/cart' }}><Heart size={15} aria-hidden="true" />Sign in to save for later</Link>}
+            </div>
+            <div className="quantity-control compact">
+              <button type="button" aria-label={`Decrease ${item.name} quantity`} disabled={saving} onClick={() => setQuantity(item.id, item.quantity - 1)}><Minus size={14} /></button>
+              <span>{item.quantity}</span>
+              <button type="button" aria-label={`Increase ${item.name} quantity`} disabled={saving || availability[item.id]?.loading || !latest || item.quantity >= available} onClick={() => setQuantity(item.id, item.quantity + 1)}><Plus size={14} /></button>
+            </div>
+            <strong>₹{lineTotal(item).toFixed(2)}</strong>
+            <button className="icon-button" aria-label={`Remove ${item.name}`} disabled={saving} onClick={() => remove(item.id)}><Trash2 size={17} /></button>
+          </article>
+        })}
+      </div>
+      <aside className="summary-card">
+        <h2>Order summary</h2>
+        <Link className="text-link" to="/account/shopping-lists">Save as a shopping list</Link>
+        <DeliverySummary subtotal={subtotal} settings={deliverySettings} />
+        <YouSave amount={listTotal(items) - subtotal} />
+        <p>Final price and stock are checked securely when you place the order.</p>
+        {savingId !== null || refreshing || stockIssues.length > 0 || availabilityError || belowMinimum
+          ? <button type="button" className="button primary full" disabled>{savingId !== null ? 'Saving item…' : refreshing ? 'Checking availability…' : availabilityError ? 'Retry availability check' : belowMinimum ? 'Add items to meet the minimum' : 'Update basket to continue'}</button>
+          : <Link className="button primary full" to="/checkout">Continue to checkout <ArrowRight size={16} /></Link>}
+      </aside>
+    </div>
+    {stockIssues.length > 0 && <BasketAlternatives category={stockIssues[0].category} excluded={cartIds} />}
+  </section>
 }

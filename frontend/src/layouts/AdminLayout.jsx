@@ -1,3 +1,4 @@
+import { ThemePicker } from '../components/Appearance'
 import {
   ArrowUpRight, Bell, BookOpen, Boxes, ChevronRight, ClipboardList, CreditCard,
   Gift, Headset, LayoutDashboard, LogOut, Megaphone, MessageSquare, MoreHorizontal, PackageCheck,
@@ -101,6 +102,7 @@ export default function AdminLayout() {
       <header className="admin-shell-header">
         <div className="admin-header-title"><span>PANDIYAN STORES</span><strong>{title}</strong></div>
         <div className="admin-header-actions">
+          <ThemePicker />
           {isSeniorAdmin && <Link to="/admin/orders" className={`admin-notifications${notificationError ? ' has-error' : ''}`} aria-label={notificationError ? 'Notifications unavailable' : `${pendingOrders ?? 0} pending orders`} title={notificationError ? 'Notifications unavailable' : `${pendingOrders ?? 0} pending orders`}>
             <Bell size={19} />
             {pendingOrders > 0 && <span className="admin-notification-count">{pendingOrders > 99 ? '99+' : pendingOrders}</span>}

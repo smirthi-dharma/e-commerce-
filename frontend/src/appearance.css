@@ -1,0 +1,193 @@
+/* Use the native menu so device, light and dark are all keyboard accessible. */
+.theme-picker {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--green-dark);
+}
+.theme-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.theme-picker:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
+.simple-page-title .theme-picker, .onboarding-head .theme-picker { margin-left: auto; }
+@media (min-width: 851px) and (max-width: 1100px) {
+  .quick-store .header-main:has(.theme-picker) { grid-template-columns: auto minmax(0,1fr) auto auto; gap: 12px; }
+  .quick-store .header-main .theme-picker { grid-area: 1 / 3; }
+  .quick-store .header-main .header-actions { grid-column: 4; }
+}
+@media (max-width: 850px) {
+  .quick-store .header-main:has(.theme-picker) { grid-template-columns: minmax(0,1fr) auto auto; column-gap: 6px; }
+  .quick-store .header-main .theme-picker { grid-area: 1 / 3; }
+}
+@media (max-width: 359px) {
+  .quick-store .header-main .mobile-referral-cta svg { display: none; }
+}
+
+/* Keep product photography, campaign artwork and brand colours intact. */
+:root[data-theme="dark"], :root[data-theme="dark"] .pandiyan-store.quick-store {
+  --canvas: #000;
+  --surface: #141414;
+  --raised: #222;
+  --ink: #f5f5f5;
+  --muted: #bdbdbd;
+  --line: #363636;
+  --mint: var(--raised);
+  --green: #63d675;
+  --green-dark: #87e496;
+  --action: #26704b;
+  background: var(--canvas);
+  color: var(--ink);
+}
+:root[data-theme="dark"] #root {
+  accent-color: var(--action);
+
+  /* Keep the original button fills. The brighter green is for text on black. */
+  .quick-store { --action: #0c831f; }
+
+  :is(.auth-page, .products-section, .catalogue-results, .personal-page, .admin-shell, .onboarding,
+      .cart-drawer, .footer, .main-nav, .demo-basket-page, .policy-page) {
+    background: var(--canvas);
+    color: var(--ink);
+  }
+
+  :is(.site-header, .mobile-bottom-nav, .announcement, .profile-invite, .wallet-rewards-link, .search-suggestions, .search-suggestions a,
+      .search-suggestions button, .voice-panel, .delivery-dialog, .catalogue-sidebar, .filters,
+      .product-card, .category-tile, .detail-stepper, .cart-drawer-header, .cart-item, .cart-items,
+      .summary-card, .checkout-form, .payment-option, .wallet-redeem, .auth-card, .onboarding-card,
+      .order-card, .order-panel, .order-status-actions, .order-current, .order-section-nav,
+      .ref-link, .account-service-card, .account-service-form, .service-record, .wishlist-card,
+      .blog-card, .information-accordion details, .policy-modal, .policy-modal-loading,
+      .profile-quick-links a, .profile-group, .profile-admin, .wallet-amount, .wallet-features article,
+      .wallet-history, .demo-basket-item, .demo-basket-summary, .simple-page-title > a) {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+
+  :is(input:not([type="checkbox"], [type="radio"]), textarea, select, .phone-input,
+      .quantity-control, .quantity-control button, .search-box, .quick-sort,
+      .order-items-preview span, .service-response, .button.secondary, .icon-button,
+      .collection-chips button, .catalogue-sidebar nav button, .order-section-nav button,
+      .policy-modal-close, .voice-langs button, .delivery-dialog button:not(.primary)) {
+    color: var(--ink);
+    border-color: var(--line);
+    background: var(--raised);
+  }
+  :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+  :focus-visible { outline-color: var(--green); }
+  .search-box input, .phone-input input, .search-box button { background: transparent; color: var(--ink); }
+  .theme-picker { color: var(--ink); }
+  .theme-picker select { color: var(--ink); background: var(--surface); }
+
+  :is(.delivery-picker, .nav-content a, .account-action, .header-wallet, .quick-section-heading h2,
+      .product-title, .product-pricing strong, .card-price, .visual-categories strong, .field, .check-field,
+      .summary-card > div, .order-card-foot, .footer-grid strong, .policy-content,
+      .category-shortcuts button, .order-history, .state-card, .empty-state, .onboarding-brand) {
+    color: var(--ink);
+  }
+  :is(.brand small, .delivery-picker small, .product-category, .quick-section-heading p, .section-heading p,
+      .quick-trust small, .product-pack, .product-mrp, .product-description, .product-pricing s,
+      .detail-info > p, .catalogue-breadcrumb, .catalogue-top p, .sidebar-note, .catalogue-footnote,
+      .fine-print, .cart-drawer .drawer-policy-note, .summary-card > p, .order-card-head small,
+      .order-line small, .order-history time, .timeline-step, .mobile-bottom-item, .service-record p,
+      .blog-card p, .policy-section p, .policy-admin-text, .profile-masthead p, .profile-signature,
+      .wallet-history p, .wallet-history small, .wallet-masthead p, .wallet-features p, .wallet-amount span,
+      .footer-grid > div, .footer-grid p, .footer-grid small, .footer-bottom, .footer-bottom span) {
+    color: var(--muted);
+  }
+  :is(.brand, .announcement svg, .profile-invite > svg:first-child, .wallet-rewards-link > svg:first-child, .text-link, .save-later, .clear-query, .stock-ok, .quick-trust svg,
+      .catalogue-breadcrumb a, .quick-section-heading a, .mobile-bottom-item.is-active,
+      .wallet-history b, .wallet-features svg, .profile-signin, .section-kicker, .referral-link) {
+    color: var(--green);
+  }
+  :is(.button.primary, .cart-action, .cart-stepper, .cart-stepper button, .floating-basket,
+      .voice-langs button[aria-pressed="true"], .order-section-nav button[aria-pressed="true"]) {
+    background: var(--action);
+    color: white;
+  }
+  :is(.cart-action, .floating-basket) small { color: white; opacity: 1; }
+  .quick-store :is(.button.primary, .cart-action):hover:not(:disabled) { background: #096c19; }
+  :is(.button.secondary:hover, .search-suggestions :is(a, button):hover, .mobile-bottom-item:hover) {
+    background: #303030;
+    color: var(--ink);
+  }
+  :is(.quick-add, .collection-chips button[aria-pressed="true"], .catalogue-sidebar nav button.selected,
+      .search-suggestions [aria-selected="true"]) {
+    background: var(--raised);
+    border-color: var(--action);
+    color: var(--green);
+  }
+  :is(.quick-add:hover, .search-suggestions [aria-selected="true"]) { box-shadow: inset 0 0 0 2px var(--green); }
+  :is(.order-current, .delivery-status, .notice.success, .you-save, .reward-balance, .wholesale-nudge,
+      .wallet-redeem.is-applied, .status, .status-label.is-active, .product-savings) {
+    background: var(--raised);
+    border-color: var(--line);
+    color: var(--green-dark);
+  }
+  :is(.quick-referral, .referral-hero, .profile-masthead, .wallet-masthead, .simple-page-title) {
+    color: var(--ink);
+    background: var(--surface);
+  }
+  :is(.quick-referral p, .referral-hero h1, .referral-hero p, .profile-invite small,
+      .wholesale-nudge strong, .wholesale-nudge small) { color: var(--ink); }
+  :is(.status-pending, .order-warning, .policy-review-notice, .demo-basket-notice) { background: #46391d; color: #ffe193; }
+  :is(.notice.error, .status-cancelled, .status-label.is-inactive, .order-current-cancelled,
+      .admin-notification-error) { background: #49262a; color: #ffbac0; }
+  :is(.profile-logout, .directory-categories > a, .skip-link, .phone-input b, .product-placeholder,
+      .profile-avatar, .location-symbol, .voice-dot, .onboarding-icon) {
+    color: var(--ink);
+    background: var(--raised);
+    border-color: var(--line);
+  }
+  :is(.eyebrow, .nav-logout, .product-placeholder small, .checkout-steps, .demo-basket-empty,
+      .demo-basket-description p, .demo-basket-summary p, .demo-basket-summary > small) { color: var(--muted); }
+  :is(.profile-group a, .order-card-foot, .main-nav, .footer, .footer-bottom, .phone-input b) { border-color: var(--line); }
+  .nav-referral { box-shadow: none; }
+  :is(.cart-thumb, .product-image, .detail-image, .wishlist-image) { background-color: var(--raised); }
+  .product-category { background: transparent; }
+  .collection-fresh { background-color: #126637; }
+  .mobile-bottom-nav .mobile-bottom-item.is-active { color: var(--green); }
+  .cart-drawer .quantity-control button { color: var(--ink); }
+  :is(.stock-note, .wallet-history b.is-debit, .wallet-debit, .profile-logout) { color: #ffacb1; }
+
+  /* Staff pages share the same palette, including their separate mobile navigation. */
+  .admin-dashboard-welcome {
+    background: linear-gradient(115deg, var(--surface), var(--raised));
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .admin-dashboard-actions a { background: var(--action); }
+  .admin-dashboard-actions a:hover { background: #174d36; }
+  :is(.admin-dashboard-welcome-copy > p, .admin-dashboard-period > small) { color: var(--muted); }
+  :is(.admin-shell-header, .admin-shell-sidebar, .admin-mobile-nav, .admin-profile-menu, .admin-dashboard-period,
+      .admin-more-sheet, .admin-dashboard-panel, .admin-product-card, .admin-customer-card,
+      .admin-metrics article, .admin-metric-card, .admin-list-filters, .admin-panel, .admin-table,
+      .admin-table tr, .admin-form, .referral-rule-card, .referral-network-panel,
+      .referral-directory-row, .referral-adjustment, .referral-program-form, .referral-ledger-panel) {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+  :is(.admin-table th, .admin-avatar, .admin-notifications, .admin-metric-icon, .admin-rank,
+      .admin-shortcuts a, .admin-shell-link:hover, .admin-profile-button:hover,
+      .admin-customer-stats > span, .admin-status-list article, .audit-changes, .referral-network-filters) {
+    background: var(--raised);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+  :is(.admin-shell-link, .admin-table td, .admin-header-title > span, .admin-mobile-link,
+      .admin-shell-label, .admin-shell-brand small, .admin-profile-menu a, .admin-more-grid a > strong,
+      .admin-dashboard-kicker, .admin-logout, .admin-order-lines, .referral-directory-meta) { color: var(--muted); }
+  :is(.admin-shell-link.is-active, .admin-mobile-link.is-active) { color: var(--green); background: var(--mint); }
+}

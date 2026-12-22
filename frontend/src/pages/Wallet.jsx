@@ -1,3 +1,4 @@
+import { ThemePicker } from '../components/Appearance'
 import { Link, useOutletContext } from 'react-router-dom'
 import { ArrowLeft, WalletCards, Gift, ReceiptText, ShieldCheck, ChevronRight } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -8,7 +9,7 @@ export default function Wallet() {
   const { user } = useAuth()
   const { wallet, walletError, refreshWallet } = useOutletContext()
   return <section className="wallet-page personal-page">
-    <div className="simple-page-title"><Link to="/account" aria-label="Back to profile"><ArrowLeft size={21} /></Link><h1>Wallet</h1></div>
+    <div className="simple-page-title"><Link to="/account" aria-label="Back to profile"><ArrowLeft size={21} /></Link><h1>Wallet</h1><ThemePicker /></div>
     <div className="wallet-masthead"><span className="wallet-emblem" aria-hidden="true"><WalletCards size={48} strokeWidth={1.5} /></span><small>PANDIYAN STORES</small><h2>Your wallet</h2>
       <p>Referral rewards, in one place.</p>
       {user ? <div className="wallet-amount"><span>Available wallet balance</span><strong>{wallet ? money(wallet.balance) : '—'}</strong>{wallet?.next_expiry && <span>{money(wallet.next_expiry.amount)} expires on {expiryDate(wallet.next_expiry.expires_at)}</span>}</div> : <Link className="button primary full" to="/login">Sign in to view your balance</Link>}

@@ -1,3 +1,4 @@
+import { saveToWishlist as saveProduct } from '../services/wishlist'
 import { recordActivity } from '../services/activity'
 import { ArrowLeft, Check, Heart, Minus, Plus, ShoppingBasket } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -30,9 +31,7 @@ export default function ProductDetail() {
     if (!user) { navigate('/login', { state:{ from:`/products/${id}` } }); return }
     setSaving(true); setError('')
     try {
-      const { data } = await api.get('/account/wishlist/')
-      const savedItems = Array.isArray(data) ? data : data.results || []
-      if (!savedItems.some(item => item.product.id === product.id)) await api.post('/account/wishlist/', { product_id: product.id })
+      await saveProduct(product.id)
       setSaved(true)
     } catch (e) { setError(errorMessage(e)) } finally { setSaving(false) }
   }

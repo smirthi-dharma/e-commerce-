@@ -1,3 +1,4 @@
+import { ThemePicker } from '../components/Appearance'
 import { ArrowRight, Check, Gift, LocateFixed, MapPin, Mic, Truck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -82,6 +83,7 @@ export default function Onboarding() {
     <div className="onboarding-card">
       <header className="onboarding-head">
         <Link to="/" className="onboarding-brand" aria-label="Pandiyan Stores home"><span className="store-emblem"><StoreLogo /></span> Pandiyan Stores</Link>
+        <ThemePicker />
         <ol className="onboarding-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>{STEPS.map((key, index) => <li key={key} className={index < step ? 'done' : index === step ? 'current' : ''}>{index < step ? <Check size={12} /> : index + 1}</li>)}</ol>
       </header>
 

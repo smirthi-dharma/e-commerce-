@@ -1,3 +1,4 @@
+import { ThemeProvider } from './components/Appearance'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -18,7 +19,7 @@ createRoot(document.getElementById('root')).render(
     </aside>}
     <BrowserRouter>
       <AuthProvider>
-        <CartProvider><App /></CartProvider>
+        <CartProvider><ThemeProvider><App /></ThemeProvider></CartProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>,

@@ -1,8 +1,10 @@
+import { money } from '../components/StorefrontTools'
+import { canAddFromWishlist } from '../services/wishlist'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import OrderSupport from '../components/OrderSupport'
 import { Copy, Trash2 } from 'lucide-react'
-import { EmptyState, ErrorState, Loading } from '../components/Shared'
+import { EmptyState, ErrorState, Loading, ProductImage } from '../components/Shared'
 import { useCart } from '../context/CartContext'
 import LocationPicker from '../components/LocationPicker'
 import PolicyLink from '../components/PolicyLink'
@@ -148,18 +150,74 @@ function Blogs() {
 }
 
 function Wishlist() {
-  const resource = useResource('/account/wishlist/')
-  const { add } = useCart()
-  const [error, setError] = useState('')
-  const remove = async (id) => { try { await api.delete(`/account/wishlist/${id}/`); await resource.refresh() } catch (e) { setError(errorMessage(e)) } }
-  const addToCart = (product) => {
-    add({ ...product, in_stock: product.in_stock, category_name: '' })
-    setError(`${product.name} added to your bag.`)
-  }
+  const [page, setPage] = useState(1)
+  const resource = useResource(`/account/wishlist/?page=${page}`)
+  const cart = useCart()
+  const [busy, setBusy] = useState(null)
+  const [feedback, setFeedback] = useState(null)
   const items = list(resource.data)
-  return <PageFrame title="Wishlist" intro="Your saved products, connected to the live catalogue.">
-    {error && <div className="notice" role="status">{error}</div>}
-    {resource.error ? <ErrorState message={resource.error} /> : resource.loading ? <Loading /> : items.length ? <div className="wishlist-grid">{items.map(({ id, product }) => <article className="wishlist-card" key={id}><Link to={`/products/${product.id}`} className="wishlist-image">{product.image_url && <img src={product.image_url} alt={product.name} />}</Link><div><Link to={`/products/${product.id}`}><strong>{product.name}</strong></Link><p>{money(product.price)} {!product.mrp_is_sample && product.mrp && Number(product.mrp) > Number(product.price) && <del>{money(product.mrp)}</del>}</p><span className={product.in_stock ? 'stock-ok' : 'stock-note'}>{product.in_stock ? 'In stock' : 'Currently unavailable'}</span><div className="service-record-actions"><button className="button primary small" disabled={!product.in_stock} onClick={() => addToCart(product)}>Add to bag</button><button className="icon-button" onClick={() => remove(id)} aria-label={`Remove ${product.name} from wishlist`}><Trash2 size={17} /></button></div></div></article>)}</div> : <EmptyState title="Your wishlist is empty" body="Save products from their detail pages to find them here." />}
+  // The cart drawer can save a product while this page stays mounted.
+  useEffect(() => {
+    const refreshList = () => page === 1 ? resource.refresh() : setPage(1)
+    window.addEventListener('store:wishlist-changed', refreshList)
+    return () => window.removeEventListener('store:wishlist-changed', refreshList)
+  }, [page])
+
+  const remove = async id => {
+    setBusy(id)
+    setFeedback(null)
+    try {
+      await api.delete(`/account/wishlist/${id}/`)
+      if (items.length === 1 && page > 1) setPage(page - 1)
+      else await resource.refresh()
+    } catch (error) {
+      setFeedback({ error: errorMessage(error) })
+    } finally { setBusy(null) }
+  }
+  const addToCart = async ({ id, product }) => {
+    setBusy(id)
+    setFeedback(null)
+    try {
+      const { data: current } = await api.get(`/products/${product.id}/`)
+      if (!canAddFromWishlist(current, cart.items)) {
+        setFeedback({ error: 'No more units are available for your basket.' })
+        return
+      }
+      cart.add(current)
+      setFeedback({ message: `${current.name} added to your basket.` })
+    } catch (error) {
+      setFeedback({ error: error.response?.status === 404 ? 'This item is no longer available.' : errorMessage(error) })
+    } finally { setBusy(null) }
+  }
+
+  return <PageFrame title="Wishlist" intro="Save products for later. Adding an item to your basket keeps it on this list.">
+    {feedback?.error && <ErrorState message={feedback.error} />}
+    {feedback?.message && <p className="notice success" role="status">{feedback.message} <Link className="text-link" to="/cart">View basket</Link></p>}
+    {resource.error ? <ErrorState message={resource.error} /> : resource.loading ? <Loading /> : items.length ? <>
+      <div className="wishlist-grid">
+        {items.map(entry => {
+          const { id, product } = entry
+          const canAdd = canAddFromWishlist(product, cart.items)
+          return <article className="wishlist-card" key={id}>
+            <Link to={`/products/${product.id}`} className="wishlist-image"><ProductImage product={product} /></Link>
+            <div>
+              <Link to={`/products/${product.id}`}><strong>{product.name}</strong></Link>
+              <p>{money(product.price)} {!product.mrp_is_sample && product.mrp && Number(product.mrp) > Number(product.price) && <del>{money(product.mrp)}</del>}</p>
+              <span className={canAdd ? 'stock-ok' : 'stock-note'}>{!product.in_stock ? 'Currently unavailable' : canAdd ? 'In stock' : 'Basket limit reached'}</span>
+              <div className="service-record-actions">
+                <button type="button" className="button primary small" disabled={!canAdd || busy !== null} onClick={() => addToCart(entry)}>Add to basket</button>
+                <button type="button" className="icon-button" disabled={busy !== null} onClick={() => remove(id)} aria-label={`Remove ${product.name} from wishlist`}><Trash2 size={17} /></button>
+              </div>
+            </div>
+          </article>
+        })}
+      </div>
+      {(page > 1 || resource.data.next) && <nav className="pagination-controls" aria-label="Wishlist pages">
+        <button className="button secondary" disabled={page === 1 || busy !== null} onClick={() => setPage(page - 1)}>Previous</button>
+        <span>Page {page}</span>
+        <button className="button secondary" disabled={!resource.data.next || busy !== null} onClick={() => setPage(page + 1)}>Next</button>
+      </nav>}
+    </> : <EmptyState title="Your wishlist is empty" body="Save products from your basket or their detail pages." />}
   </PageFrame>
 }
 
