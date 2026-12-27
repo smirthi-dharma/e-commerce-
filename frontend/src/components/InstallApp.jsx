@@ -1,6 +1,8 @@
+import { useLanguage } from '../i18n/Language'
 import { useEffect, useState } from 'react'
 
 export default function InstallApp() {
+  const { t } = useLanguage()
   const [prompt, setPrompt] = useState(null)
   useEffect(() => {
     const ready = event => { event.preventDefault(); setPrompt(event) }
@@ -9,5 +11,5 @@ export default function InstallApp() {
     return () => { window.removeEventListener('beforeinstallprompt', ready); window.removeEventListener('appinstalled', installed) }
   }, [])
   if (!prompt) return null
-  return <button className="button secondary" onClick={async () => { await prompt.prompt(); await prompt.userChoice; setPrompt(null) }}>Install Pandiyan Stores</button>
+  return <button className="button secondary" onClick={async () => { await prompt.prompt(); await prompt.userChoice; setPrompt(null) }}>{t('Install Pandiyan Stores')}</button>
 }

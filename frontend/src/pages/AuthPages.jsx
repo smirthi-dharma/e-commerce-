@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import { ArrowLeft, Eye, EyeOff, Leaf } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -32,22 +33,24 @@ function useSignIn(endpoint) {
 
 // Everyone signs in here with a mobile number and password: customers, staff and delivery partners.
 export function Login() {
+  const { t } = useLanguage()
   const [form, setForm] = useState({ phone: '', password: '' })
   const { signIn, error, busy, location } = useSignIn('/auth/login/')
-  return <AuthFrame title="Welcome back" intro="Sign in with your mobile number and password.">
+  return <AuthFrame title={t('Welcome back')} intro={t('Sign in with your mobile number and password.')}>
     <form onSubmit={(event) => signIn(event, form)} className="form-stack">
       <PhoneField value={form.phone} onChange={(value) => setForm({ ...form, phone: value })} />
       <PasswordField autoComplete="current-password" value={form.password} onChange={(value) => setForm({ ...form, password: value })} />
-      {error && <div className="notice error" role="alert">{error}</div>}
-      <button className="button primary full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      {error && <div className="notice error" role="alert">{t(error)}</div>}
+      <button className="button primary full" disabled={busy}>{busy ? t('Signing in…') : t('Sign in')}</button>
     </form>
-    <p className="auth-switch">New to Pandiyan Stores? <Link to="/register" state={location.state}>Create an account</Link></p>
-    <p className="auth-switch">Forgot your password? Call the store on <a href={`tel:${deletionContact.phone}`}>{deletionContact.phone}</a></p>
+    <p className="auth-switch">{t('New to Pandiyan Stores?')} <Link to="/register" state={location.state}>{t('Create an account')}</Link></p>
+    <p className="auth-switch">{t('Forgot your password? Call the store on')} <a href={`tel:${deletionContact.phone}`}>{deletionContact.phone}</a></p>
   </AuthFrame>
 }
 
 // New customers: a mobile number and any password. Name and optional email come next, in the welcome steps.
 export function Register() {
+  const { t } = useLanguage()
   const [params] = useSearchParams()
   const [form, setForm] = useState({ phone: '', password: '' })
   const [referral, setReferral] = useState((params.get('ref') || '').toUpperCase())
@@ -56,29 +59,31 @@ export function Register() {
   const { signIn, error, busy, location } = useSignIn('/auth/register/')
   const submit = (event) => signIn(event, { ...form, ...(referral.trim() ? { referral_code: referral.trim() } : {}), ...(reseller.trim() ? { reseller_code: reseller.trim() } : {}) })
 
-  return <AuthFrame title="Create your account" intro="Just your mobile number and a password you'll remember.">
+  return <AuthFrame title={t('Create your account')} intro={t('Just your mobile number and a password you\'ll remember.')}>
     <form onSubmit={submit} className="form-stack">
       <PhoneField value={form.phone} onChange={(value) => setForm({ ...form, phone: value })} />
       <PasswordField autoComplete="new-password" value={form.password} onChange={(value) => setForm({ ...form, password: value })} />
       {showCodes
-        ? <><Field label="Referral code (optional)" autoCapitalize="characters" maxLength={8} value={referral} onChange={(value) => setReferral(value.toUpperCase())} />
-          {(reseller || params.get('reseller')) && <Field label="Reseller code (optional)" autoCapitalize="characters" maxLength={14} value={reseller} onChange={(value) => setReseller(value.toUpperCase())} />}</>
-        : <button type="button" className="text-button" onClick={() => setShowCodes(true)}>Have a referral code?</button>}
-      {error && <div className="notice error" role="alert">{error}</div>}
-      <button className="button primary full" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
+        ? <><Field label={t('Referral code (optional)')} autoCapitalize="characters" maxLength={8} value={referral} onChange={(value) => setReferral(value.toUpperCase())} />
+          {(reseller || params.get('reseller')) && <Field label={t('Reseller code (optional)')} autoCapitalize="characters" maxLength={14} value={reseller} onChange={(value) => setReseller(value.toUpperCase())} />}</>
+        : <button type="button" className="text-button" onClick={() => setShowCodes(true)}>{t('Have a referral code?')}</button>}
+      {error && <div className="notice error" role="alert">{t(error)}</div>}
+      <button className="button primary full" disabled={busy}>{busy ? t('Creating account…') : t('Create account')}</button>
     </form>
-    <p className="auth-terms">By continuing you agree to our <Link to="/terms-and-conditions">Terms</Link> and <Link to="/privacy-policy">Privacy Policy</Link>.</p>
-    <p className="auth-switch">Already have an account? <Link to="/login" state={location.state}>Sign in</Link></p>
+    <p className="auth-terms">{t('By continuing you agree to our')} <Link to="/terms-and-conditions">{t('Terms')}</Link> {t('and')} <Link to="/privacy-policy">{t('Privacy Policy')}</Link>.</p>
+    <p className="auth-switch">{t('Already have an account?')} <Link to="/login" state={location.state}>{t('Sign in')}</Link></p>
   </AuthFrame>
 }
 
 function PasswordField({ value, onChange, autoComplete }) {
+  const { t } = useLanguage()
   const [visible, setVisible] = useState(false)
-  return <div className="field"><label htmlFor="auth-password">Password</label><span className="phone-input password-input"><input id="auth-password" type={visible ? 'text' : 'password'} autoComplete={autoComplete} autoCapitalize="none" spellCheck={false} required value={value} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-pressed={visible} aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={19} /> : <Eye size={19} />}</button></span></div>
+  return <div className="field"><label htmlFor="auth-password">{t('Password')}</label><span className="phone-input password-input"><input id="auth-password" type={visible ? 'text' : 'password'} autoComplete={autoComplete} autoCapitalize="none" spellCheck={false} required value={value} onChange={(event) => onChange(event.target.value)} /><button type="button" aria-pressed={visible} aria-label={visible ? t('Hide password') : t('Show password')} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={19} /> : <Eye size={19} />}</button></span></div>
 }
 
 function PhoneField({ value, onChange }) {
-  return <label className="field"><span>Mobile number</span><span className="phone-input"><b>+91</b><input type="tel" inputMode="numeric" autoComplete="tel-national" required autoFocus maxLength={16} placeholder="10-digit mobile number" value={value} onChange={(event) => onChange(event.target.value.replace(/[^\d\s+-]/g, ''))} /></span></label>
+  const { t } = useLanguage()
+  return <label className="field"><span>{t('Mobile number')}</span><span className="phone-input"><b>+91</b><input type="tel" inputMode="numeric" autoComplete="tel-national" required autoFocus maxLength={16} placeholder={t('10-digit mobile number')} value={value} onChange={(event) => onChange(event.target.value.replace(/[^\d\s+-]/g, ''))} /></span></label>
 }
 
 function Field({ label, onChange, ...props }) {
@@ -86,5 +91,6 @@ function Field({ label, onChange, ...props }) {
 }
 
 function AuthFrame({ title, intro, children }) {
-  return <section className="auth-page"><div className="auth-card"><Link to="/" className="auth-brand"><span className="brand-mark"><Leaf size={21} /></span> Pandiyan Stores</Link><span className="eyebrow">FRESHNESS, EVERY DAY</span><h1>{title}</h1><p>{intro}</p>{children}<Link to="/" className="text-link auth-back"><ArrowLeft size={15} /> Back to home</Link></div></section>
+  const { t } = useLanguage()
+  return <section className="auth-page"><div className="auth-card"><Link to="/" className="auth-brand"><span className="brand-mark"><Leaf size={21} /></span> Pandiyan Stores</Link><span className="eyebrow">{t('FRESHNESS, EVERY DAY')}</span><h1>{title}</h1><p>{intro}</p>{children}<Link to="/" className="text-link auth-back"><ArrowLeft size={15} /> {t('Back to home')}</Link></div></section>
 }

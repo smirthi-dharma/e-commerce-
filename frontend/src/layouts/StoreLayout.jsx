@@ -1,3 +1,4 @@
+import { useLanguage, LanguageSwitch } from '../i18n/Language'
 import StoreLogo from '../components/StoreLogo'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Gift, Leaf, Menu, ShoppingBasket, UserRound, WalletCards, X } from 'lucide-react'
@@ -20,6 +21,7 @@ import api, { errorMessage } from '../services/api'
 const PolicyPage = lazy(() => import('../pages/PolicyPage'))
 
 export default function StoreLayout() {
+  const { t } = useLanguage()
   const { user, logout } = useAuth()
   const cart = useCart()
   const [cartOpen, setCartOpen] = useState(false)
@@ -87,29 +89,30 @@ export default function StoreLayout() {
   const personal = location.pathname === '/account' || location.pathname === '/wallet'
   const showBasket = count > 0 && !['/cart', '/demo-basket', '/checkout', '/login', '/register', '/account', '/wallet'].includes(location.pathname)
   return <div className={`pandiyan-store quick-store${personal ? ' personal-layout' : ''}${showBasket ? ' has-basket' : ''}`}>
-    <a href="#store-content" className="skip-link">Skip to shopping</a>
-    <div className="announcement"><Leaf size={13} /> A little closer to home. <span>Free delivery above ₹{Number(store.free_delivery_threshold).toLocaleString('en-IN')} <span>·</span> Theni, Tamil Nadu</span></div>
+    <a href="#store-content" className="skip-link">{t('Skip to shopping')}</a>
+    <div className="announcement"><Leaf size={13} /> {t('A little closer to home.')} <span>{t('Free delivery above ₹{amount}', { amount: Number(store.free_delivery_threshold).toLocaleString('en-IN') })} <span>·</span> {t('Theni, Tamil Nadu')}</span></div>
     <header className="site-header">
       <div className="header-main wrap">
-        <Link to="/" className="brand"><span className="store-emblem"><StoreLogo /></span><span>Pandiyan<span className="brand-store">stores</span><small>YOUR EVERYDAY, DELIVERED</small></span></Link>
-        <Link to="/referrals" className="mobile-referral-cta"><Gift size={17} /><span>Refer & Earn</span></Link><DeliveryPicker store={store} unavailable={Boolean(storeSettingsError)} />
+        <Link to="/" className="brand"><span className="store-emblem"><StoreLogo /></span><span>Pandiyan<span className="brand-store">stores</span><small>{t('YOUR EVERYDAY, DELIVERED')}</small></span></Link>
+        <Link to="/referrals" className="mobile-referral-cta"><Gift size={17} /><span>{t('Refer & Earn')}</span></Link><DeliveryPicker store={store} unavailable={Boolean(storeSettingsError)} />
         <StoreSearch />
-        <div className="header-actions"><Link to="/wallet" className="header-wallet" aria-label="Open wallet"><WalletCards size={21} /><small>{user ? (wallet ? money(wallet.balance) : '—') : 'Wallet'}</small></Link>
-          <Link to="/account" className="account-action" aria-label="Open profile"><UserRound size={20} /><span>{user ? user.first_name || 'Account' : 'Sign in'}</span></Link>
-          <button type="button" onClick={() => setCartOpen(true)} className="cart-action" aria-haspopup="dialog" aria-label={`Open cart with ${count} items`}><ShoppingBasket size={21} /><span>My cart<small aria-live="polite">{count ? `${count} ${count === 1 ? 'item' : 'items'} · ${money(subtotal)}` : 'Your next good thing'}</small></span></button>
+        {!personal && <LanguageSwitch />}
+        <div className="header-actions"><Link to="/wallet" className="header-wallet" aria-label={t('Open wallet')}><WalletCards size={21} /><small>{user ? (wallet ? money(wallet.balance) : '—') : t('Wallet')}</small></Link>
+          <Link to="/account" className="account-action" aria-label={t('Open profile')}><UserRound size={20} /><span>{user ? user.first_name || t('Account') : t('Sign in')}</span></Link>
+          <button type="button" onClick={() => setCartOpen(true)} className="cart-action" aria-haspopup="dialog" aria-label={t('Open cart with {count} items', { count })}><ShoppingBasket size={21} /><span>{t('My cart')}<small aria-live="polite">{count ? `${count} ${count === 1 ? t('item') : t('items')} · ${money(subtotal)}` : t('Your next good thing')}</small></span></button>
         </div>
-        <button className="mobile-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={21} /> : <Menu size={21} />}<span>{menuOpen ? 'Close' : 'Menu'}</span></button>
+        <button className="mobile-menu-toggle" type="button" aria-label={menuOpen ? t('Close navigation menu') : t('Open navigation menu')} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={21} /> : <Menu size={21} />}<span>{menuOpen ? t('Close') : t('Menu')}</span></button>
       </div>
       <nav id="primary-navigation" className={`main-nav${menuOpen ? ' is-open' : ''}`}><div className="wrap nav-content">
-        <NavLink to="/" end>Home</NavLink><NavLink onClick={() => setMenuOpen(false)} to="/products">Shop all</NavLink><NavLink to="/categories">Categories</NavLink>{categories.slice(0, 4).map((category) => <Link key={category.id} onClick={() => setMenuOpen(false)} to={`/products?category=${category.id}`}>{category.name}</Link>)}<NavLink className="nav-referral" onClick={() => setMenuOpen(false)} to="/referrals"><Gift size={17} /><span>Refer & Earn</span><span aria-hidden="true">↗</span></NavLink>
-        {user && <button className="nav-logout" onClick={() => logout().finally(() => navigate('/'))}>Sign out</button>}
+        <NavLink to="/" end>{t('Home')}</NavLink><NavLink onClick={() => setMenuOpen(false)} to="/products">{t('Shop all')}</NavLink><NavLink to="/categories">{t('Categories')}</NavLink>{categories.slice(0, 4).map((category) => <Link key={category.id} onClick={() => setMenuOpen(false)} to={`/products?category=${category.id}`}>{category.name}</Link>)}<NavLink className="nav-referral" onClick={() => setMenuOpen(false)} to="/referrals"><Gift size={17} /><span>{t('Refer & Earn')}</span><span aria-hidden="true">↗</span></NavLink>
+        {user && <button className="nav-logout" onClick={() => logout().finally(() => navigate('/'))}>{t('Sign out')}</button>}
       </div></nav>
     </header>
     <main id="store-content"><Outlet context={{wallet, walletError, store, categories, categoryError, refreshCategories:() => setCategoryRetry(v => v + 1), refreshWallet:() => setWalletRefresh(value => value + 1)}} /></main>
-    <footer className="footer"><div className="wrap footer-grid"><div><Link to="/" className="brand footer-brand"><span className="store-emblem"><StoreLogo /></span><span>Pandiyan Stores<small>{store.store_location}</small></span></Link><p>Everyday essentials for you and your family.</p></div><div><strong>Shop</strong><Link to="/products">All products</Link>{categories.slice(0, 3).map((category) => <Link key={category.id} to={`/products?category=${category.id}`}>{category.name}</Link>)}</div><div><strong>Customer care</strong><Link to="/account">My account</Link><Link to="/orders">Track an order</Link><Link to="/referrals">Invite friends</Link><PolicyLink policy="delivery">Delivery policy</PolicyLink></div><div><strong>Store policies</strong><PolicyLink policy="terms">Terms &amp; Conditions</PolicyLink><PolicyLink policy="privacy">Privacy Policy</PolicyLink><PolicyLink policy="delivery">Delivery Policy</PolicyLink><PolicyLink policy="returns">Return &amp; Refund Policy</PolicyLink><PolicyLink policy="ugc">User-Generated Content Policy</PolicyLink><Link to="/delete-account">Delete your account</Link></div><div><strong>Contact</strong><span>{store.store_location}</span><a href={`tel:${store.contact_phone}`}>{store.contact_phone}</a><span>{store.business_hours}</span>{storeSettingsError && <small role="status">{storeSettingsError}</small>}</div></div><div className="wrap footer-bottom">© {new Date().getFullYear()} Pandiyan Stores <span>Here for your every day</span></div></footer>
-    {showBasket && <button type="button" className="floating-basket" onClick={() => setCartOpen(true)}><ShoppingBasket size={22} /><span><strong aria-live="polite">{count} {count === 1 ? 'item' : 'items'} · {money(subtotal)}</strong><small>Delivery calculated at checkout</small></span><b>View cart →</b></button>}
+    <footer className="footer"><div className="wrap footer-grid"><div><Link to="/" className="brand footer-brand"><span className="store-emblem"><StoreLogo /></span><span>Pandiyan Stores<small>{t(store.store_location)}</small></span></Link><p>{t('Everyday essentials for you and your family.')}</p></div><div><strong>{t('Shop')}</strong><Link to="/products">{t('All products')}</Link>{categories.slice(0, 3).map((category) => <Link key={category.id} to={`/products?category=${category.id}`}>{category.name}</Link>)}</div><div><strong>{t('Customer care')}</strong><Link to="/account">{t('My account')}</Link><Link to="/orders">{t('Track an order')}</Link><Link to="/referrals">{t('Invite friends')}</Link><PolicyLink policy="delivery">{t('Delivery policy')}</PolicyLink></div><div><strong>{t('Store policies')}</strong><PolicyLink policy="terms">{t('Terms & Conditions')}</PolicyLink><PolicyLink policy="privacy">{t('Privacy Policy')}</PolicyLink><PolicyLink policy="delivery">{t('Delivery Policy')}</PolicyLink><PolicyLink policy="returns">{t('Return & Refund Policy')}</PolicyLink><PolicyLink policy="ugc">{t('User-Generated Content Policy')}</PolicyLink><Link to="/delete-account">{t('Delete your account')}</Link></div><div><strong>{t('Contact')}</strong><span>{t(store.store_location)}</span><a href={`tel:${store.contact_phone}`}>{store.contact_phone}</a><span>{t(store.business_hours)}</span>{storeSettingsError && <small role="status">{t(storeSettingsError)}</small>}</div></div><div className="wrap footer-bottom">© {new Date().getFullYear()} Pandiyan Stores <span>{t('Here for your every day')}</span></div></footer>
+    {showBasket && <button type="button" className="floating-basket" onClick={() => setCartOpen(true)}><ShoppingBasket size={22} /><span><strong aria-live="polite">{count} {count === 1 ? t('item') : t('items')} · {money(subtotal)}</strong><small>{t('Delivery calculated at checkout')}</small></span><b>{t('View cart →')}</b></button>}
     <MobileBottomNavigation onCart={() => setCartOpen(true)} />
     <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
-    {openPolicy && <Suspense fallback={<div className="policy-modal-backdrop"><div className="policy-modal-loading" role="status">Loading policy…</div></div>}><PolicyPage policy={openPolicy} modal onClose={() => setOpenPolicy(null)} /></Suspense>}
+    {openPolicy && <Suspense fallback={<div className="policy-modal-backdrop"><div className="policy-modal-loading" role="status">{t('Loading policy…')}</div></div>}><PolicyPage policy={openPolicy} modal onClose={() => setOpenPolicy(null)} /></Suspense>}
   </div>
 }

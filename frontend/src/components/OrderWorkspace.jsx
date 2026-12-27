@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, MapPin, RefreshCw, Phone, CheckCircle2, Package, RotateCcw } from 'lucide-react'
@@ -21,6 +22,7 @@ import PackingChecklist from './PackingChecklist'
 import '../order-tracking.css'
 
 export default function OrderWorkspace({ admin = false }) {
+  const { t } = useLanguage()
   const { id } = useParams()
   const { user } = useAuth()
   const [order, setOrder] = useState(null)
@@ -110,11 +112,11 @@ export default function OrderWorkspace({ admin = false }) {
       <section className="wrap section">
         <ErrorState message={error} />
         <button className="button secondary" onClick={refresh}>
-          Try again
+          {t('Try again')}
         </button>
       </section>
     ) : (
-      <Loading label="Loading order…" />
+      <Loading label={t('Loading order…')} />
     )
   const forward = (order.next_statuses || []).find((status) => status !== 'cancelled')
   const cancelable = admin
@@ -125,39 +127,39 @@ export default function OrderWorkspace({ admin = false }) {
     <section className="wrap section order-workspace">
       <Link className="text-link" to={admin ? '/admin/orders' : '/orders'}>
         <ArrowLeft size={16} />
-        All orders
+        {t('All orders')}
       </Link>
       <header className="order-workspace-heading">
         <div>
-          <span className="eyebrow">{admin ? 'ORDER MANAGEMENT' : 'YOUR ORDER'}</span>
+          <span className="eyebrow">{admin ? 'ORDER MANAGEMENT' : t('YOUR ORDER')}</span>
           <h1>{order.order_number}</h1>
           <p>{orderDate(order.created_at)}</p>
         </div>
         <button type="button" className="button secondary small" onClick={refresh} disabled={busy}>
           <RefreshCw size={15} />
-          Refresh
+          {t('Refresh')}
         </button>
       </header>
       {error && <ErrorState message={error} />}
       {notice && (
         <p className="notice success" role="status">
-          {notice}
+          {t(notice)}
         </p>
       )}
       <div className={`order-current order-current-${order.status}`}>
         <span>{order.status === 'delivered' ? <CheckCircle2 size={25} /> : <Package size={25} />}</span>
         <div>
-          <strong>{orderLabels[order.status]}</strong>
-          <small>Updated {orderDate(order.updated_at)}</small>
+          <strong>{t(orderLabels[order.status])}</strong>
+          <small>{t('Updated')} {orderDate(order.updated_at)}</small>
         </div>
       </div>
       {current >= 0 && (
         <div
           className="order-stage-track"
-          aria-label={`Step ${current + 1} of ${orderStages.length}: ${orderLabels[order.status]}`}
+          aria-label={t('Step {step} of {total}: {status}', { step: current + 1, total: orderStages.length, status: t(orderLabels[order.status]) })}
         >
           {orderStages.map((status, index) => (
-            <span key={status} className={index <= current ? 'done' : ''} title={orderLabels[status]} />
+            <span key={status} className={index <= current ? 'done' : ''} title={t(orderLabels[status])} />
           ))}
         </div>
       )}
@@ -168,7 +170,7 @@ export default function OrderWorkspace({ admin = false }) {
               <p>
                 {confirmation === 'restore'
                   ? 'Restore this order to Order placed? Stock will be reserved again and any returned wallet credit re-applied. Availability is checked before restoring.'
-                  : 'Cancel this order? Reserved stock and any wallet payment will be returned. Cash refunds, if needed, are handled separately.'}
+                  : t('Cancel this order? Reserved stock and any wallet payment will be returned. Cash refunds, if needed, are handled separately.')}
               </p>
               <div className="order-action-row">
                 <button
@@ -177,7 +179,7 @@ export default function OrderWorkspace({ admin = false }) {
                   disabled={busy}
                   onClick={() => update(confirmation)}
                 >
-                  {busy ? 'Saving…' : confirmation === 'restore' ? 'Confirm restore' : 'Confirm cancellation'}
+                  {busy ? t('Saving…') : confirmation === 'restore' ? 'Confirm restore' : t('Confirm cancellation')}
                 </button>
                 <button
                   className="button secondary"
@@ -185,7 +187,7 @@ export default function OrderWorkspace({ admin = false }) {
                   disabled={busy}
                   onClick={() => setConfirmation('')}
                 >
-                  Keep current status
+                  {t('Keep current status')}
                 </button>
               </div>
             </div>
@@ -198,7 +200,7 @@ export default function OrderWorkspace({ admin = false }) {
                   disabled={busy}
                   onClick={() => update(forward)}
                 >
-                  {busy ? 'Saving…' : `Mark ${orderLabels[forward].toLowerCase()}`}
+                  {busy ? t('Saving…') : `Mark ${orderLabels[forward].toLowerCase()}`}
                 </button>
               )}
               {cancelable && (
@@ -208,7 +210,7 @@ export default function OrderWorkspace({ admin = false }) {
                   disabled={busy}
                   onClick={() => setConfirmation('cancelled')}
                 >
-                  Cancel order
+                  {t('Cancel order')}
                 </button>
               )}
               {admin && order.status === 'cancelled' && (
@@ -226,13 +228,13 @@ export default function OrderWorkspace({ admin = false }) {
           )}
         </div>
       )}
-      {!admin && <div className="delivery-status">{order.estimated_delivery_latest_at && !['delivered','cancelled'].includes(order.status) && <p>Estimated arrival: {new Date(order.estimated_delivery_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}–{new Date(order.estimated_delivery_latest_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}{new Date(order.estimated_delivery_latest_at) < new Date() && ' · Taking longer than expected; contact the store for an updated time.'}</p>}<ReorderButton order={order} /><OrderAlerts order={order} /><Link className="text-link" to={`/account/support?order=${order.id}`}>Get help with this order</Link></div>}
+      {!admin && <div className="delivery-status">{order.estimated_delivery_latest_at && !['delivered','cancelled'].includes(order.status) && <p>{t('Estimated arrival:')} {new Date(order.estimated_delivery_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}–{new Date(order.estimated_delivery_latest_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}{new Date(order.estimated_delivery_latest_at) < new Date() && t(' · Taking longer than expected; contact the store for an updated time.')}</p>}<ReorderButton order={order} /><OrderAlerts order={order} /><Link className="text-link" to={`/account/support?order=${order.id}`}>{t('Get help with this order')}</Link></div>}
       {admin && ['pending','confirmed','processing'].includes(order.status) && <PackingChecklist order={order} onUpdate={setOrder} />}
-      <nav className="order-section-nav" aria-label="Order sections">
+      <nav className="order-section-nav" aria-label={t('Order sections')}>
         {[
-          ['order', 'Order details'],
+          ['order', t('Order details')],
           ...(admin ? [['notes', 'Private notes']] : []),
-          ['invoice', 'Invoice']
+          ['invoice', t('Invoice')]
         ].map(([key, label]) => (
           <button type="button" key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
             {label}
@@ -266,14 +268,14 @@ export default function OrderWorkspace({ admin = false }) {
           >
             Save note
           </button>
-          <h3>Customer instructions</h3>
-          <p className="order-preserve">{order.instructions || 'No instructions added.'}</p>
+          <h3>{t('Customer instructions')}</h3>
+          <p className="order-preserve">{order.instructions || t('No instructions added.')}</p>
         </section>
       ) : (
         <div className="order-workspace-grid">
           <div>
             <section className="order-panel">
-              <h2>{order.items.reduce((sum, item) => sum + item.quantity, 0)} items</h2>
+              <h2>{order.items.reduce((sum, item) => sum + item.quantity, 0)} {t('items')}</h2>
               {order.items.map((item, index) => (
                 <div className="order-line" key={`${item.sku}-${index}`}>
                   <div className="order-line-product">
@@ -297,14 +299,14 @@ export default function OrderWorkspace({ admin = false }) {
               ))}
             </section>
             <section className="order-panel">
-              <h2>Delivery</h2>
+              <h2>{t('Delivery')}</h2>
               <strong>{order.customer_name}</strong>
               <p className="order-preserve">
                 {order.address}
                 <br />
-                PIN {order.delivery_pin_code}
+                {t('PIN')} {order.delivery_pin_code}
               </p>
-              {hasLocation({ latitude: order.delivery_latitude, longitude: order.delivery_longitude }) && <a className="text-link" href={mapLink({ latitude: order.delivery_latitude, longitude: order.delivery_longitude })} target="_blank" rel="noreferrer"><MapPin size={15} /> Open location pin on map</a>}
+              {hasLocation({ latitude: order.delivery_latitude, longitude: order.delivery_longitude }) && <a className="text-link" href={mapLink({ latitude: order.delivery_latitude, longitude: order.delivery_longitude })} target="_blank" rel="noreferrer"><MapPin size={15} /> {t('Open location pin on map')}</a>}
               <a className="text-link" href={`tel:${order.phone}`}>
                 <Phone size={15} />
                 {order.phone}
@@ -313,11 +315,11 @@ export default function OrderWorkspace({ admin = false }) {
                 <div className="order-delivery-detail">
                   <p>
                     {order.delivery.personnel_name
-                      ? `Delivery partner: ${order.delivery.personnel_name}`
-                      : 'Delivery partner not assigned yet'}
+                      ? t('Delivery partner: {name}', { name: order.delivery.personnel_name })
+                      : t('Delivery partner not assigned yet')}
                   </p>
-                  <p>Schedule: {orderDate(order.delivery.scheduled_at)}</p>{order.delivery.personnel_phone && <a className="text-link" href={`tel:${order.delivery.personnel_phone}`}>Call delivery partner</a>}
-                  <p>Delivery status: {order.delivery.status.replaceAll('_', ' ')}</p>{order.delivery.shared_location && <a className="text-link" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${order.delivery.shared_location.latitude}&mlon=${order.delivery.shared_location.longitude}#map=16/${order.delivery.shared_location.latitude}/${order.delivery.shared_location.longitude}`}>View delivery location · shared {orderDate(order.delivery.shared_location.shared_at)}</a>}
+                  <p>{t('Schedule:')} {orderDate(order.delivery.scheduled_at)}</p>{order.delivery.personnel_phone && <a className="text-link" href={`tel:${order.delivery.personnel_phone}`}>{t('Call delivery partner')}</a>}
+                  <p>{t('Delivery status:')} {t(order.delivery.status.replaceAll('_', ' '))}</p>{order.delivery.shared_location && <a className="text-link" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${order.delivery.shared_location.latitude}&mlon=${order.delivery.shared_location.longitude}#map=16/${order.delivery.shared_location.latitude}/${order.delivery.shared_location.longitude}`}>{t('View delivery location · shared')} {orderDate(order.delivery.shared_location.shared_at)}</a>}
                 </div>
               )}
               {admin &&
@@ -328,37 +330,37 @@ export default function OrderWorkspace({ admin = false }) {
                     className="text-link"
                     to={`/admin/services/delivery?search=${encodeURIComponent(order.order_number)}`}
                   >
-                    Manage delivery options →
+                    {t('Manage delivery options →')}
                   </Link>
                 )}
               {!admin && order.instructions && (
-                <p className="order-preserve order-muted">Instructions: {order.instructions}</p>
+                <p className="order-preserve order-muted">{t('Instructions:')} {order.instructions}</p>
               )}
             </section>
             <details className="order-panel order-history">
-              <summary>Tracking history</summary>
+              <summary>{t('Tracking history')}</summary>
               {order.status_events?.length ? (
                 <ol>
                   {order.status_events.map((event) => (
                     <li key={event.id}>
-                      <strong>{historyLabel(event)}</strong>
+                      <strong>{t(historyLabel(event))}</strong>
                       <time>{orderDate(event.created_at)}</time>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="order-muted">Earlier status timestamps are unavailable.</p>
+                <p className="order-muted">{t('Earlier status timestamps are unavailable.')}</p>
               )}
             </details>
           </div>
           <aside>
             <section className="order-panel">
-              <h2>Bill summary</h2>
+              <h2>{t('Bill summary')}</h2>
               {[
-                ['Actual price', order.list_total],
-                ...(Number(order.list_total) > Number(order.subtotal) ? [['Discount on products', Number(order.subtotal) - Number(order.list_total)]] : []),
-                ...(Number(order.discount_amount) > 0 ? [['Coupon discount', -Number(order.discount_amount)]] : []),
-                ['Delivery', order.delivery_fee]
+                [t('Actual price'), order.list_total],
+                ...(Number(order.list_total) > Number(order.subtotal) ? [[t('Discount on products'), Number(order.subtotal) - Number(order.list_total)]] : []),
+                ...(Number(order.discount_amount) > 0 ? [[t('Coupon discount'), -Number(order.discount_amount)]] : []),
+                [t('Delivery'), order.delivery_fee]
               ].map(([label, value]) => (
                 <div className="order-bill-line" key={label}>
                   <span>{label}</span>
@@ -366,22 +368,22 @@ export default function OrderWorkspace({ admin = false }) {
                 </div>
               ))}
               <div className="order-bill-line order-bill-total">
-                <span>Final price</span>
+                <span>{t('Final price')}</span>
                 <strong>{orderMoney(order.total)}</strong>
               </div>
               <YouSave amount={order.total_savings} />
               <div className="order-bill-line">
-                <span>Wallet applied</span>
+                <span>{t('Wallet applied')}</span>
                 <strong>{orderMoney(order.wallet_amount)}</strong>
               </div>
               <div className="order-bill-line">
-                <span>COD portion</span>
+                <span>{t('COD portion')}</span>
                 <strong>{orderMoney(order.amount_due)}</strong>
               </div>
               <p className="order-muted">
-                Payment: {order.payment_status.replaceAll('_', ' ')}
+                {t('Payment:')} {t(order.payment_status.replaceAll('_', ' '))}
                 {order.status === 'cancelled'
-                  ? ' · Order cancelled; amounts above show the original split.'
+                  ? t(' · Order cancelled; amounts above show the original split.')
                   : ''}
               </p>
               <InvoiceActions key={id} compact order={order} admin={admin} onIssued={refresh} />

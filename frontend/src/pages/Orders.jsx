@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import InvoiceActions from '../components/InvoiceActions'
 import ReorderButton from '../components/ReorderButton'
 import '../order-tracking.css'
@@ -20,6 +21,7 @@ const cancelable = ['pending', 'confirmed', 'processing', 'packed', 'picked_up']
 const list = (data) => (Array.isArray(data) ? data : data?.results || [])
 
 export default function Orders() {
+  const { t } = useLanguage()
   const [orders, setOrders] = useState([])
   const [returns, setReturns] = useState([])
   const [error, setError] = useState('')
@@ -46,13 +48,13 @@ export default function Orders() {
       .finally(() => setLoading(false))
   }, [page])
   const cancel = async (order) => {
-    if (!window.confirm(`Cancel order ${order.order_number}?`)) return
+    if (!window.confirm(t('Cancel order {number}?', { number: order.order_number }))) return
     setBusy(order.id)
     setError('')
     setNotice('')
     try {
       await api.post(`/orders/${order.id}/cancel/`, { expected_version: order.status_version })
-      setNotice(`Order ${order.order_number} was cancelled.`)
+      setNotice(t('Order {number} was cancelled.', { number: order.order_number }))
       await load()
     } catch (e) {
       setError(errorMessage(e))
@@ -68,7 +70,7 @@ export default function Orders() {
       await api.post('/account/returns/', { order: order.id, reason })
       setReason('')
       setReturnFor('')
-      setNotice(`Return request submitted for ${order.order_number}.`)
+      setNotice(t('Return request submitted for {number}.', { number: order.order_number }))
       await load()
     } catch (e) {
       setError(errorMessage(e))
@@ -79,44 +81,44 @@ export default function Orders() {
   const placedOrder = orders.find((order) => order.order_number === params.get('placed'))
   return (
     <section className="wrap section orders-page">
-      <span className="eyebrow">YOUR ACCOUNT</span>
-      <h1>Orders</h1>
+      <span className="eyebrow">{t('YOUR ACCOUNT')}</span>
+      <h1>{t('Orders')}</h1>
       {params.get('placed') && (
         <div className="notice success">
-          Order placed successfully. Your order number is <strong>{params.get('placed')}</strong>.
+          {t('Order placed successfully. Your order number is')} <strong>{params.get('placed')}</strong>.
         </div>
       )}
       {placedOrder && (
         <div className="summary-card order-confirmation-summary">
-          <h2>Order total</h2>
+          <h2>{t('Order total')}</h2>
           <div className="summary-line">
-            <span>Actual price</span>
+            <span>{t('Actual price')}</span>
             <strong>₹{Number(placedOrder.list_total).toFixed(2)}</strong>
           </div>
           {Number(placedOrder.list_total) > Number(placedOrder.subtotal) && (
             <div className="summary-line">
-              <span>Discount on products</span>
+              <span>{t('Discount on products')}</span>
               <strong>−₹{(Number(placedOrder.list_total) - Number(placedOrder.subtotal)).toFixed(2)}</strong>
             </div>
           )}
           {Number(placedOrder.discount_amount) > 0 && (
             <div className="summary-line">
-              <span>Coupon discount</span>
+              <span>{t('Coupon discount')}</span>
               <strong>−₹{Number(placedOrder.discount_amount).toFixed(2)}</strong>
             </div>
           )}
           <div className="summary-line">
-            <span>Delivery fee</span>
+            <span>{t('Delivery fee')}</span>
             <strong>
-              {Number(placedOrder.delivery_fee) ? `₹${Number(placedOrder.delivery_fee).toFixed(2)}` : 'Free'}
+              {Number(placedOrder.delivery_fee) ? `₹${Number(placedOrder.delivery_fee).toFixed(2)}` : t('Free')}
             </strong>
           </div>
           <div className="summary-line">
-            <span>Final price</span>
+            <span>{t('Final price')}</span>
             <strong>₹{Number(placedOrder.total).toFixed(2)}</strong>
           </div>
           <div className="summary-total">
-            <span>Cash on delivery</span>
+            <span>{t('Cash on delivery')}</span>
             <strong>₹{Number(placedOrder.amount_due ?? placedOrder.total).toFixed(2)}</strong>
           </div>
           <YouSave amount={placedOrder.total_savings} />
@@ -124,7 +126,7 @@ export default function Orders() {
       )}
       {notice && (
         <div className="notice success" role="status">
-          {notice}
+          {t(notice)}
         </div>
       )}
       {error && <ErrorState message={error} />}
@@ -138,10 +140,10 @@ export default function Orders() {
               <article className="order-card" key={order.id}>
                 <div className="order-card-head">
                   <div>
-                    <span className="eyebrow">ORDER {order.order_number}</span>
+                    <span className="eyebrow">{t('ORDER')} {order.order_number}</span>
                     <small>{new Date(order.created_at).toLocaleDateString()}</small>
                   </div>
-                  <span className={`status status-${order.status}`}>{labels[order.status]}</span>
+                  <span className={`status status-${order.status}`}>{t(labels[order.status])}</span>
                 </div>
                 <div className="order-items-preview">
                   {order.items.map((item, index) => (
@@ -151,24 +153,24 @@ export default function Orders() {
                   ))}
                 </div>
                 <div className="order-cost-breakdown">
-                  <span>Merchandise ₹{Number(order.subtotal).toFixed(2)}</span>
+                  <span>{t('Merchandise ₹')}{Number(order.subtotal).toFixed(2)}</span>
                   {Number(order.discount_amount) > 0 && (
-                    <span>Discount −₹{Number(order.discount_amount).toFixed(2)}</span>
+                    <span>{t('Discount −₹')}{Number(order.discount_amount).toFixed(2)}</span>
                   )}
                   <span>
-                    Delivery{' '}
-                    {Number(order.delivery_fee) ? `₹${Number(order.delivery_fee).toFixed(2)}` : 'Free'}
+                    {t('Delivery')}{' '}
+                    {Number(order.delivery_fee) ? `₹${Number(order.delivery_fee).toFixed(2)}` : t('Free')}
                   </span>
-                  <span>Wallet ₹{Number(order.wallet_amount || 0).toFixed(2)}</span>
-                  <strong>COD ₹{Number(order.amount_due ?? order.total).toFixed(2)}</strong>
+                  <span>{t('Wallet ₹')}{Number(order.wallet_amount || 0).toFixed(2)}</span>
+                  <strong>{t('COD ₹')}{Number(order.amount_due ?? order.total).toFixed(2)}</strong>
                 </div>
                 <div className="order-card-foot">
                   <span>
-                    {order.payment_method.toUpperCase()} · {order.payment_status.toUpperCase()} · ₹
+                    {t(order.payment_method.toUpperCase())} · {t(order.payment_status.toUpperCase())} · ₹
                     {Number(order.amount_due ?? order.total).toFixed(2)}
                   </span>
                   <Link to={`/orders/${order.id}`} className="text-link">
-                    View details
+                    {t('View details')}
                   </Link>
                 </div>
                 <div className="order-customer-actions">
@@ -179,7 +181,7 @@ export default function Orders() {
                       disabled={busy === order.id}
                       onClick={() => cancel(order)}
                     >
-                      {busy === order.id ? 'Working…' : 'Cancel order'}
+                      {busy === order.id ? t('Working…') : t('Cancel order')}
                     </button>
                   )}
                   {order.status === 'delivered' && !returnRequest && (
@@ -190,19 +192,19 @@ export default function Orders() {
                         setReason('')
                       }}
                     >
-                      Request a return
+                      {t('Request a return')}
                     </button>
                   )}
                   {returnRequest && (
                     <span className={`status status-${returnRequest.status}`}>
-                      Return: {returnRequest.status}
+                      {t('Return:')} {t(returnRequest.status)}
                     </span>
                   )}
                 </div>
                 {returnFor === order.id && (
                   <form className="return-request-form" onSubmit={(event) => submitReturn(event, order)}>
                     <label className="field">
-                      <span>Reason for return</span>
+                      <span>{t('Reason for return')}</span>
                       <textarea
                         required
                         maxLength="2000"
@@ -212,7 +214,7 @@ export default function Orders() {
                       />
                     </label>
                     <button className="button primary small" disabled={busy === order.id}>
-                      Submit return request
+                      {t('Submit return request')}
                     </button>
                   </form>
                 )}
@@ -222,14 +224,14 @@ export default function Orders() {
         </div>
       ) : (
         <div className="empty-state">
-          <h2>No orders yet</h2>
-          <p>Your future orders will appear here.</p>
+          <h2>{t('No orders yet')}</h2>
+          <p>{t('Your future orders will appear here.')}</p>
           <Link to="/products" className="button primary">
-            Explore the shop
+            {t('Explore the shop')}
           </Link>
         </div>
       )}
-      <nav className="admin-pagination" aria-label="Order pages">
+      <nav className="admin-pagination" aria-label={t('Order pages')}>
         <button
           className="button secondary small"
           disabled={!pagination.previous || loading}
@@ -238,9 +240,9 @@ export default function Orders() {
             setPage((value) => value - 1)
           }}
         >
-          Previous
+          {t('Previous')}
         </button>
-        <span>Page {page}</span>
+        <span>{t('Page')} {page}</span>
         <button
           className="button secondary small"
           disabled={!pagination.next || loading}
@@ -249,7 +251,7 @@ export default function Orders() {
             setPage((value) => value + 1)
           }}
         >
-          Next
+          {t('Next')}
         </button>
       </nav>
     </section>
