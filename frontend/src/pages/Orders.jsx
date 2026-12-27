@@ -1,5 +1,6 @@
 import InvoiceActions from '../components/InvoiceActions'
 import ReorderButton from '../components/ReorderButton'
+import SaveListButton from '../components/SaveListButton'
 import '../order-tracking.css'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -173,6 +174,7 @@ export default function Orders() {
                 </div>
                 <div className="order-customer-actions">
                   <InvoiceActions order={order} compact /><ReorderButton order={order} />
+                  <SaveListButton source="order" order={order} />
                   {cancelable.includes(order.status) && (
                     <button
                       className="button secondary small"
