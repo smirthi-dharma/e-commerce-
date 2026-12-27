@@ -19,7 +19,10 @@ jobs:
           cache-dependency-path: backend/requirements-lock.txt
       - run: pip install -r requirements-lock.txt
       - run: python manage.py makemigrations --check --dry-run
-      - run: python manage.py test --settings=config.test_settings --noinput
+      - name: Run backend tests on SQLite
+        run: python manage.py test --settings=config.test_settings --noinput
+      - name: Run backend tests on PostgreSQL 15
+        run: python ../scripts/test_postgres.py
   frontend:
     runs-on: ubuntu-latest
     defaults:
