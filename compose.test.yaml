@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: store_test
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${STORE_TEST_PASSWORD:?Use scripts/test_postgres.py}
+    ports:
+      - "127.0.0.1:${STORE_TEST_PORT:?Use scripts/test_postgres.py}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "store_test", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

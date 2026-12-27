@@ -16,7 +16,8 @@ The supplied Blinkit app recording and these sources inform general e-commerce u
 
 - Node.js 20+ and npm
 - Python 3.12+ (Python 3.14 was available during implementation)
-- MySQL 8+ for a shared/production-like database (SQLite is the development default)
+- SQLite for local development. PostgreSQL and MySQL are also supported.
+- Optional PostgreSQL tests use Docker Compose or a local PostgreSQL installation.
 
 ## Run locally on Windows
 
@@ -53,6 +54,27 @@ Open the Vite URL (normally http://localhost:5173). The API defaults to http://l
 - `py manage.py createsuperuser` — create the first administrator securely; no administrator credentials are seeded
 
 OpenAPI documentation is available at `/api/schema/swagger-ui/` after starting Django.
+
+### Check checkout on PostgreSQL
+
+The regular test command uses in-memory SQLite. The PostgreSQL suite also checks
+that two customers trying to buy the last unit produce one order and one stock
+deduction. That test requires row locks and is skipped on SQLite.
+
+Run these commands from the repository root with the backend virtual environment
+active and its dependencies installed. Pick one option.
+
+- With Docker Compose, run `python scripts/test_postgres.py`. This is also the
+  command used by GitHub Actions, adjusted for its working directory.
+- With local PostgreSQL tools on Windows, run
+  `python scripts/test_postgres.py --pg-bin "C:/Program Files/PostgreSQL/15/bin"`.
+  Adjust the path for your installation. The existing Windows service can stay running.
+
+For a focused run, append `apps.orders.test_concurrent_checkout` to either command.
+The runner starts a disposable server on a free loopback port with a generated
+password. Django applies the migrations to a fresh test database. The runner
+stops the server and removes its test data on exit. No changes to `backend/.env`,
+shared credentials or production database access are needed.
 
 ## Deploy on Vercel
 
@@ -103,7 +125,7 @@ The policy pages are marked as drafts until owner/legal review. The owner-suppli
 
 ## Current limits
 
-SQLite is the default for local convenience; MySQL is configured as an option and should be used for deployment. Orders are COD only. Checkout requires a supported PIN and ₹300 merchandise subtotal; it charges ₹30 through a ₹1,000 subtotal inclusive and is free only above ₹1,000. Prices, discounts, delivery availability and stock are recalculated by the server. Referral qualification is cumulative net spending from a user's own delivered orders; referral purchases do not count toward that user's threshold. Referral rewards use immutable wallet ledger entries, idempotent credits, and configurable percentage rules capped at five levels. Commissions are awarded only after delivery and reversed for cancellations, completed returns and full refunds. Managers receive only Senior Admin-assigned API module grants; referral settings and wallet adjustments remain Senior Admin-only. Wallet checkout is available when enabled by an administrator. Expiry is not implemented; credits do not expire. Ineligible reward attempts are not retained as durable records. Saved addresses, customer questions/requests/support, wishlist, returns, blogs, store information, coupons and reseller applications/commission/payout records are implemented. Payouts are review-and-record only; there is no payment transfer integration. Returns are requested for delivered orders and require administrator handling; customer refund transfers are not integrated. Blog content is stored and rendered as plain text; rich-text HTML is intentionally not rendered. Demo products, stock and featured/bestseller labels are sample data, not real business metrics.
+SQLite is the local default. Use persistent PostgreSQL or MySQL for deployment, as described in [DEPLOYMENT.md](DEPLOYMENT.md). Orders are COD only. Checkout requires a supported PIN and ₹300 merchandise subtotal; it charges ₹30 through a ₹1,000 subtotal inclusive and is free only above ₹1,000. Prices, discounts, delivery availability and stock are recalculated by the server. Referral qualification is cumulative net spending from a user's own delivered orders; referral purchases do not count toward that user's threshold. Referral rewards use immutable wallet ledger entries, idempotent credits, and configurable percentage rules capped at five levels. Commissions are awarded only after delivery and reversed for cancellations, completed returns and full refunds. Managers receive only Senior Admin-assigned API module grants; referral settings and wallet adjustments remain Senior Admin-only. Wallet checkout is available when enabled by an administrator. Expiry is not implemented; credits do not expire. Ineligible reward attempts are not retained as durable records. Saved addresses, customer questions/requests/support, wishlist, returns, blogs, store information, coupons and reseller applications/commission/payout records are implemented. Payouts are review-and-record only; there is no payment transfer integration. Returns are requested for delivered orders and require administrator handling; customer refund transfers are not integrated. Blog content is stored and rendered as plain text; rich-text HTML is intentionally not rendered. Demo products, stock and featured/bestseller labels are sample data, not real business metrics.
 
 ## Catalogue visibility and referral commission basis
 
@@ -116,7 +138,7 @@ This foundation has not undergone a dedicated security review and should not be 
 
 The catalogue supports category filters, bounded pagination, referral-eligible collections and fast movers (delivered units in the last 30 days). Categories without available inventory remain hidden. Header links use actual categories. Search requests are debounced and obsolete requests cancelled. Admin routes load in separate chunks; expired access tokens refresh through one shared request.
 
-Wallet payment is opt-in at checkout and must be enabled in Admin → Referrals. It is a payment, not a merchandise discount: minimum order, delivery and commission bases remain unchanged. The server applies up to the available balance after coupon/delivery calculation. The order stores `total`, `wallet_amount` and the remaining `amount_due`; only the remainder enters COD payment records. Fully wallet-funded orders are paid. A client-generated checkout UUID makes retries idempotent and rejects reuse with changed contents. The user row is locked while spending/adjusting balances. SQLite is suitable for local development; concurrent production spending requires MySQL row locking.
+Wallet payment is opt-in at checkout and must be enabled in Admin → Referrals. It is a payment, not a merchandise discount: minimum order, delivery and commission bases remain unchanged. The server applies up to the available balance after coupon/delivery calculation. The order stores `total`, `wallet_amount` and the remaining `amount_due`; only the remainder enters COD payment records. Fully wallet-funded orders are paid. A client-generated checkout UUID makes retries idempotent and rejects reuse with changed contents. The user row is locked while spending/adjusting balances. Concurrent wallet spending relies on database row locks, available on PostgreSQL and MySQL.
 
 Wallet money can be used only when the final price (after discounts, including delivery) reaches `wallet_min_order_amount` (₹1,000 by default). Money added to the wallet expires after `wallet_expiry_days` (30 by default; empty means never). Both are set in Admin → Referrals. Each ledger credit stores its own `expires_at`, so changing the period affects only later credits. Checkout spends the money that expires soonest. Unspent money is removed by an `expiry` ledger entry the next time the balance is read; no scheduled job is needed. Money returned from a cancelled or refunded order starts a new period. Money already in wallets when migration `referrals.0011` ran got 30 days from that date.
 
@@ -148,7 +170,7 @@ Python 3.13 was used with `requirements-lock.txt`; frontend dependencies are pin
 
 ### Deployment
 
-Install the pinned dependencies, back up the production database and apply Django migrations before routing traffic to the new code. In Vercel, use the frontend pnpm lockfile and enable the Corepack package-manager version setting if required by the build environment. Confirm the persistent MySQL connection, product/category activation and positive stock. Enable wallet spending in referral settings when ready. Test a small authorised order, cancellation and refund against the deployment. No automatic database migrations or cash transfers are performed by this patch. Existing policy drafts and contact inconsistencies still require the owner's approved wording.
+Install the pinned dependencies, back up the production database and apply Django migrations before routing traffic to the new code. In Vercel, use the frontend pnpm lockfile and enable the Corepack package-manager version setting if required by the build environment. Confirm the persistent database connection, product/category activation and positive stock. Enable wallet spending in referral settings when ready. Test a small authorised order, cancellation and refund against the deployment. No automatic database migrations or cash transfers are performed by this patch. Existing policy drafts and contact inconsistencies still require the owner's approved wording.
 
 
 ## Quick commerce storefront verification
