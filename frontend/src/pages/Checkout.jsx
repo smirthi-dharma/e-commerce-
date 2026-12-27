@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import { recordActivity } from '../services/activity'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -26,6 +27,7 @@ const defaultSettings = {
 }
 
 export default function Checkout() {
+  const { t } = useLanguage()
   const { user } = useAuth()
   const { items, subtotal, clear, syncProduct } = useCart()
   const [form, setForm] = useState({ customer_name: user?.full_name || `${user?.first_name || ''} ${user?.last_name || ''}`.trim(), phone: user?.phone || '', house: '', area: '', landmark: '', city: '', state: '', delivery_pin_code: readPin(), coupon_code: '', instructions: '', payment_method: 'cod' })
@@ -159,8 +161,8 @@ export default function Checkout() {
       setError('One or more items are unavailable or have insufficient stock. Update your basket before placing the order.')
       return
     }
-    if (belowMinimum) { setError(`The minimum merchandise subtotal is ₹${Number(storeSettings.minimum_order_value).toFixed(2)}.`); return }
-    if (!supportedPin) { setError(`Delivery is available only to PIN codes ${supportedPins.join(' and ')}.`); return }
+    if (belowMinimum) { setError(t('The minimum merchandise subtotal is ₹{amount}.', { amount: Number(storeSettings.minimum_order_value).toFixed(2) })); return }
+    if (!supportedPin) { setError(t('Delivery is available only to PIN codes {pins}.', { pins: supportedPins.join(t(' and ')) })); return }
     setError('')
     setBusy(true)
     sending.current = true
@@ -184,51 +186,51 @@ export default function Checkout() {
     } finally { setBusy(false); sending.current = false }
   }
 
-  if (!items.length) return <section className="wrap section"><div className="empty-state"><h2>Your basket is empty</h2><p>Add something before checking out.</p><button className="button primary" onClick={() => navigate('/products')}>Browse products</button></div></section>
+  if (!items.length) return <section className="wrap section"><div className="empty-state"><h2>{t('Your basket is empty')}</h2><p>{t('Add something before checking out.')}</p><button className="button primary" onClick={() => navigate('/products')}>{t('Browse products')}</button></div></section>
   const checkingAvailability = items.some((item) => !availability[item.id] || availability[item.id]?.loading)
   const unavailableItems = items.some((item) => availability[item.id]?.unavailable || (availability[item.id]?.product && item.quantity > availability[item.id].product.stock))
   const availabilityError = items.some((item) => availability[item.id]?.error)
 
   return <section className="wrap section checkout-page">
-    <div className="section-heading"><div><span className="eyebrow">ALMOST THERE</span><h1>Checkout</h1></div></div>
+    <div className="section-heading"><div><span className="eyebrow">{t('ALMOST THERE')}</span><h1>{t('Checkout')}</h1></div></div>
     <div className="cart-layout">
       <form className="checkout-form" onSubmit={submit}>
-        <div className="checkout-steps"><span>1 · Basket</span><strong>2 · Delivery & payment</strong><span>3 · Confirmation</span></div><h2>Delivery details</h2>
-        {addresses.length > 0 && <label className="field"><span>Deliver to</span><select value={savedId} onChange={(event) => { const address = addresses.find((item) => String(item.id) === event.target.value); if (address) useAddress(address); else enterNewAddress() }}>{addresses.map((address) => <option key={address.id} value={address.id}>{address.label || address.recipient_name} · {address.address_line1}, {address.city} · {address.pin_code}</option>)}<option value="">+ A new address</option></select></label>}
+        <div className="checkout-steps"><span>{t('1 · Basket')}</span><strong>{t('2 · Delivery & payment')}</strong><span>{t('3 · Confirmation')}</span></div><h2>{t('Delivery details')}</h2>
+        {addresses.length > 0 && <label className="field"><span>{t('Deliver to')}</span><select value={savedId} onChange={(event) => { const address = addresses.find((item) => String(item.id) === event.target.value); if (address) useAddress(address); else enterNewAddress() }}>{addresses.map((address) => <option key={address.id} value={address.id}>{address.label || address.recipient_name} · {address.address_line1}, {address.city} · {address.pin_code}</option>)}<option value="">{t('+ A new address')}</option></select></label>}
         {settingsError && <p className="fine-print" role="status">{settingsError}</p>}
         <LocationPicker value={place} onChange={applyLocation} auto={addressesReady && !addresses.length && !form.area} />
-        <label className="field"><span>House / flat no., building</span><input ref={houseInput} required autoComplete="address-line1" maxLength="200" value={form.house} onChange={(e) => setForm({ ...form, house: e.target.value })} placeholder="e.g. 12B, first floor" /></label>
-        <label className="field"><span>Street and area</span><input required autoComplete="address-line2" maxLength="120" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder="e.g. Madurai Road, Bangalamedu" /></label>
-        <label className="field"><span>Landmark <small>(optional)</small></span><input maxLength="200" value={form.landmark} onChange={(e) => setForm({ ...form, landmark: e.target.value })} placeholder="e.g. near the bus stand" /></label>
-        <div className="address-row"><label className="field"><span>Town / city</span><input required autoComplete="address-level2" maxLength="100" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Theni" /></label>
-        <label className="field"><span>PIN code</span><input required inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" maxLength="6" value={form.delivery_pin_code} onChange={(e) => setForm({ ...form, delivery_pin_code: e.target.value })} placeholder="6 digits" aria-describedby="checkout-pin-help" /></label></div>
-        <p id="checkout-pin-help" className="fine-print">{supportedPin ? 'Yes, we deliver to this PIN code.' : `Delivery is available only to PIN codes ${supportedPins.join(' and ')}.`}</p>
-        <label className="field"><span>Full name</span><input required autoComplete="name" maxLength="150" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
-        <label className="field"><span>Mobile number</span><input required autoComplete="tel" type="tel" maxLength="20" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
-        {!savedId && <label className="check-field"><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} /> Save this address for next time</label>}
-        <label className="field"><span>Coupon code <small>(optional)</small></span><input autoCapitalize="characters" maxLength="40" value={form.coupon_code} onChange={(e) => setForm({ ...form, coupon_code: e.target.value.toUpperCase() })} placeholder="Enter a coupon code" /></label>
-        <label className="field"><span>Delivery instructions <small>(optional)</small></span><textarea rows="2" value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} /></label>
-        <h2 className="payment-heading">Payment</h2>
+        <label className="field"><span>{t('House / flat no., building')}</span><input ref={houseInput} required autoComplete="address-line1" maxLength="200" value={form.house} onChange={(e) => setForm({ ...form, house: e.target.value })} placeholder={t('e.g. 12B, first floor')} /></label>
+        <label className="field"><span>{t('Street and area')}</span><input required autoComplete="address-line2" maxLength="120" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder={t('e.g. Madurai Road, Bangalamedu')} /></label>
+        <label className="field"><span>{t('Landmark')} <small>{t('(optional)')}</small></span><input maxLength="200" value={form.landmark} onChange={(e) => setForm({ ...form, landmark: e.target.value })} placeholder={t('e.g. near the bus stand')} /></label>
+        <div className="address-row"><label className="field"><span>{t('Town / city')}</span><input required autoComplete="address-level2" maxLength="100" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder={t('e.g. Theni')} /></label>
+        <label className="field"><span>{t('PIN code')}</span><input required inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" maxLength="6" value={form.delivery_pin_code} onChange={(e) => setForm({ ...form, delivery_pin_code: e.target.value })} placeholder={t('6 digits')} aria-describedby="checkout-pin-help" /></label></div>
+        <p id="checkout-pin-help" className="fine-print">{supportedPin ? t('Yes, we deliver to this PIN code.') : t('Delivery is available only to PIN codes {pins}.', { pins: supportedPins.join(t(' and ')) })}</p>
+        <label className="field"><span>{t('Full name')}</span><input required autoComplete="name" maxLength="150" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
+        <label className="field"><span>{t('Mobile number')}</span><input required autoComplete="tel" type="tel" maxLength="20" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+        {!savedId && <label className="check-field"><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} /> {t('Save this address for next time')}</label>}
+        <label className="field"><span>{t('Coupon code')} <small>{t('(optional)')}</small></span><input autoCapitalize="characters" maxLength="40" value={form.coupon_code} onChange={(e) => setForm({ ...form, coupon_code: e.target.value.toUpperCase() })} placeholder={t('Enter a coupon code')} /></label>
+        <label className="field"><span>{t('Delivery instructions')} <small>{t('(optional)')}</small></span><textarea rows="2" value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} /></label>
+        <h2 className="payment-heading">{t('Payment')}</h2>
         {user?.role === 'customer' && <WalletRedeem wallet={wallet} orderTotal={estimatedTotal} applied={useWallet} busy={busy} onChange={setUseWallet} />}
-        {walletError && <p role="status">{walletError}</p>}
-        {!walletPaysAll && <label className="payment-option"><input type="radio" checked readOnly /> <span><strong>Cash on Delivery</strong><small>Pay when your order arrives</small></span><b>COD</b></label>}
-        {unavailableItems && <div className="notice error" role="alert">Stock changed or an item is no longer available. Return to your basket and update the quantity or remove the item.</div>}
-        {availabilityError && <div className="notice error" role="alert">We could not verify current stock. Retry before placing your order.</div>}
-        {availabilityError && <button type="button" className="button secondary" onClick={() => setRefreshVersion((version) => version + 1)}>Retry availability check</button>}
-        {error && <div className="notice error" role="alert">{error}</div>}
+        {walletError && <p role="status">{t(walletError)}</p>}
+        {!walletPaysAll && <label className="payment-option"><input type="radio" checked readOnly /> <span><strong>{t('Cash on Delivery')}</strong><small>{t('Pay when your order arrives')}</small></span><b>{t('COD')}</b></label>}
+        {unavailableItems && <div className="notice error" role="alert">{t('Stock changed or an item is no longer available. Return to your basket and update the quantity or remove the item.')}</div>}
+        {availabilityError && <div className="notice error" role="alert">{t('We could not verify current stock. Retry before placing your order.')}</div>}
+        {availabilityError && <button type="button" className="button secondary" onClick={() => setRefreshVersion((version) => version + 1)}>{t('Retry availability check')}</button>}
+        {error && <div className="notice error" role="alert">{t(error)}</div>}
         {quote && <YouSave amount={quote.total_savings} />}
-        <button className="button primary full" disabled={busy || checkingAvailability || unavailableItems || availabilityError || !quote?.eligible || !supportedPin}>{busy ? 'Placing order…' : checkingAvailability ? 'Checking availability…' : !quote ? 'Waiting for order quote' : walletPaysAll ? 'Place order · Paid by wallet' : `Place order · COD ₹${cashDue.toFixed(2)}`}</button>
+        <button className="button primary full" disabled={busy || checkingAvailability || unavailableItems || availabilityError || !quote?.eligible || !supportedPin}>{busy ? t('Placing order…') : checkingAvailability ? t('Checking availability…') : !quote ? t('Waiting for order quote') : walletPaysAll ? t('Place order · Paid by wallet') : t('Place order · COD ₹{amount}', { amount: cashDue.toFixed(2) })}</button>
       </form>
       <aside className="summary-card">
-        <h2>Your order</h2>
+        <h2>{t('Your order')}</h2>
         {items.map((item) => <div className="summary-line" key={item.id}><span><b>{item.name}</b><LinePrices listPrice={listPrice(item)?.amount} isMrp={listPrice(item)?.isMrp} unitPrice={unitPrice(item)} quantity={item.quantity} /></span><strong>₹{(lineTotal(item)).toFixed(2)}</strong></div>)}
-        {quote ? <><div className="summary-line"><span>Actual price</span><strong>₹{Number(quote.list_total).toFixed(2)}</strong></div>{Number(quote.list_total) > Number(quote.subtotal) && <div className="summary-line"><span>Discount on products</span><strong>−₹{(Number(quote.list_total) - Number(quote.subtotal)).toFixed(2)}</strong></div>}{Number(quote.discount_amount) > 0 && <div className="summary-line"><span>Coupon discount</span><strong>−₹{Number(quote.discount_amount).toFixed(2)}</strong></div>}<div className="summary-line"><span>Delivery</span><strong>₹{Number(quote.delivery_fee).toFixed(2)}</strong></div><div className="summary-total"><span>Final price</span><strong>₹{Number(quote.total).toFixed(2)}</strong></div>{walletApplied > 0 && <><div className="summary-line"><span>Wallet redeemed</span><strong>−₹{walletApplied.toFixed(2)}</strong></div><div className="summary-line"><span>To pay on delivery</span><strong>₹{cashDue.toFixed(2)}</strong></div></>}<YouSave amount={quote.total_savings} /><p>Estimated delivery: {quote.estimated_minutes_min}–{quote.estimated_minutes_max} minutes</p>{quote.availability_message && <p role="status">{quote.availability_message}</p>}</> : <p role="status">{quoteError || 'Choose a delivery PIN to get your exact order total.'}</p>}{quoteError && <button type="button" className="button secondary" onClick={() => setQuoteRetry(value => value + 1)}>Refresh quote</button>}
-        {belowMinimum && <p className="notice error">Add ₹{Number(quote?.remaining_for_minimum ?? (Number(storeSettings.minimum_order_value) - subtotal)).toFixed(2)} more to meet the ₹{Number(storeSettings.minimum_order_value).toFixed(2)} minimum merchandise subtotal.</p>}
-        <p>Delivery is available to {supportedPins.join(' and ')}. Your service-area delivery fee and coupon-adjusted free-delivery eligibility are included in the quote above.</p>
-        <p>The stated delivery window is {storeSettings.delivery_timeline}, subject to the store's operational capacity.</p>
-        <p>This quote includes current prices, coupon savings and delivery. We check it again when you confirm and ask you to refresh if the total changes.</p>
-        <p>{storeSettings.store_name} · {storeSettings.store_location}<br />{storeSettings.contact_phone} · {storeSettings.business_hours}</p>
-        <div className="checkout-policy-links" aria-label="Order policies"><span>Review before ordering:</span><PolicyLink policy="terms">Terms &amp; Conditions</PolicyLink><PolicyLink policy="privacy">Privacy Policy</PolicyLink><PolicyLink policy="returns">Return &amp; Refund Policy</PolicyLink><PolicyLink policy="delivery">Delivery Policy</PolicyLink></div>
+        {quote ? <><div className="summary-line"><span>{t('Actual price')}</span><strong>₹{Number(quote.list_total).toFixed(2)}</strong></div>{Number(quote.list_total) > Number(quote.subtotal) && <div className="summary-line"><span>{t('Discount on products')}</span><strong>−₹{(Number(quote.list_total) - Number(quote.subtotal)).toFixed(2)}</strong></div>}{Number(quote.discount_amount) > 0 && <div className="summary-line"><span>{t('Coupon discount')}</span><strong>−₹{Number(quote.discount_amount).toFixed(2)}</strong></div>}<div className="summary-line"><span>{t('Delivery')}</span><strong>₹{Number(quote.delivery_fee).toFixed(2)}</strong></div><div className="summary-total"><span>{t('Final price')}</span><strong>₹{Number(quote.total).toFixed(2)}</strong></div>{walletApplied > 0 && <><div className="summary-line"><span>{t('Wallet redeemed')}</span><strong>−₹{walletApplied.toFixed(2)}</strong></div><div className="summary-line"><span>{t('To pay on delivery')}</span><strong>₹{cashDue.toFixed(2)}</strong></div></>}<YouSave amount={quote.total_savings} /><p>{t('Estimated delivery:')} {quote.estimated_minutes_min}–{quote.estimated_minutes_max} {t('minutes')}</p>{quote.availability_message && <p role="status">{quote.availability_message}</p>}</> : <p role="status">{quoteError || t('Choose a delivery PIN to get your exact order total.')}</p>}{quoteError && <button type="button" className="button secondary" onClick={() => setQuoteRetry(value => value + 1)}>{t('Refresh quote')}</button>}
+        {belowMinimum && <p className="notice error">{t('Add ₹{remaining} more to meet the ₹{minimum} minimum merchandise subtotal.', { remaining: Number(quote?.remaining_for_minimum ?? (Number(storeSettings.minimum_order_value) - subtotal)).toFixed(2), minimum: Number(storeSettings.minimum_order_value).toFixed(2) })}</p>}
+        <p>{t('Delivery is available to {pins}. Your service-area delivery fee and coupon-adjusted free-delivery eligibility are included in the quote above.', { pins: supportedPins.join(t(' and ')) })}</p>
+        <p>{t("The stated delivery window is {time}, subject to the store's operational capacity.", { time: t(storeSettings.delivery_timeline) })}</p>
+        <p>{t('This quote includes current prices, coupon savings and delivery. We check it again when you confirm and ask you to refresh if the total changes.')}</p>
+        <p>{storeSettings.store_name} · {t(storeSettings.store_location)}<br />{storeSettings.contact_phone} · {t(storeSettings.business_hours)}</p>
+        <div className="checkout-policy-links" aria-label={t('Order policies')}><span>{t('Review before ordering:')}</span><PolicyLink policy="terms">{t('Terms & Conditions')}</PolicyLink><PolicyLink policy="privacy">{t('Privacy Policy')}</PolicyLink><PolicyLink policy="returns">{t('Return & Refund Policy')}</PolicyLink><PolicyLink policy="delivery">{t('Delivery Policy')}</PolicyLink></div>
       </aside>
     </div>
   </section>

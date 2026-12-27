@@ -1,9 +1,11 @@
+import { useLanguage } from '../i18n/Language'
 import { useEffect, useState } from 'react'
 import { Download, Eye, Share2, Link2 } from 'lucide-react'
 import api, { errorMessage } from '../services/api'
 import { copyText } from '../utils/clipboard'
 
 export default function InvoiceActions({ order, admin = false, compact = false, onIssued }) {
+  const { t } = useLanguage()
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -43,7 +45,7 @@ export default function InvoiceActions({ order, admin = false, compact = false, 
         anchor.href = ready.url
         anchor.download = ready.name
         anchor.click()
-        setNotice('Invoice downloaded.')
+        setNotice(t('Invoice downloaded.'))
       }
     } catch (e) {
       if (e.response?.data instanceof Blob) {
@@ -63,8 +65,8 @@ export default function InvoiceActions({ order, admin = false, compact = false, 
     const pdf = new File([file.blob], file.name, { type: 'application/pdf' })
     try {
       if (navigator.canShare?.({ files: [pdf] }))
-        await navigator.share({ files: [pdf], title: `Invoice ${order.order_number}` })
-      else setNotice('File sharing is unavailable in this browser. Download the PDF to share it.')
+        await navigator.share({ files: [pdf], title: t('Invoice {number}', { number: order.order_number }) })
+      else setNotice(t('File sharing is unavailable in this browser. Download the PDF to share it.'))
     } catch (e) {
       if (e.name !== 'AbortError') setError('Could not share the invoice. You can download it instead.')
     }
@@ -73,14 +75,13 @@ export default function InvoiceActions({ order, admin = false, compact = false, 
     <div className="invoice-actions">
       {!compact && (
         <>
-          <h2>Invoice</h2>
+          <h2>{t('Invoice')}</h2>
           <p className="order-muted">
-            Download a PDF of the items, charges, and payment split. The first generated copy is saved and
-            stays unchanged.
+            {t('Download a PDF of the items, charges, and payment split. The first generated copy is saved and stays unchanged.')}
           </p>
           {order.status === 'cancelled' && (
             <p className="order-warning">
-              This order is cancelled. An invoice does not confirm delivery or payment.
+              {t('This order is cancelled. An invoice does not confirm delivery or payment.')}
             </p>
           )}
           {admin && !file && !order.invoice_info && (
@@ -91,10 +92,10 @@ export default function InvoiceActions({ order, admin = false, compact = false, 
                 onChange={(event) => setIncludeQR(event.target.checked)}
                 disabled={busy}
               />{' '}
-              Include a QR with invoice reference and total
+              {t('Include a QR with invoice reference and total')}
             </label>
           )}
-          {order.invoice_info && <p className="order-muted">{order.invoice_info.number} · Saved invoice</p>}
+          {order.invoice_info && <p className="order-muted">{order.invoice_info.number} {t('· Saved invoice')}</p>}
         </>
       )}
       <div className="order-action-row">
@@ -105,7 +106,7 @@ export default function InvoiceActions({ order, admin = false, compact = false, 
           onClick={() => act('download')}
         >
           <Download size={16} />
-          {busy ? 'Preparing…' : 'Download invoice'}
+          {busy ? t('Preparing…') : t('Download invoice')}
         </button>
         {!compact && (
           <>
@@ -116,12 +117,12 @@ export default function InvoiceActions({ order, admin = false, compact = false, 
               onClick={() => act('view')}
             >
               <Eye size={16} />
-              View invoice
+              {t('View invoice')}
             </button>
             {file && (
               <button type="button" className="button secondary small" onClick={share}>
                 <Share2 size={16} />
-                Share PDF
+                {t('Share PDF')}
               </button>
             )}
             <button
@@ -130,36 +131,36 @@ export default function InvoiceActions({ order, admin = false, compact = false, 
               onClick={async () => {
                 try {
                   await copyText(`${window.location.origin}/orders/${order.id}`)
-                  setNotice('Order link copied. Only this customer can open it after signing in.')
+                  setNotice(t('Order link copied. Only this customer can open it after signing in.'))
                 } catch (e) {
                   setError(e.message)
                 }
               }}
             >
               <Link2 size={16} />
-              Copy order link
+              {t('Copy order link')}
             </button>
           </>
         )}
       </div>
       {error && (
         <p className="order-warning" role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
       {notice && (
         <p className="order-muted" role="status">
-          {notice}
+          {t(notice)}
         </p>
       )}
       {preview && file && (
         <div className="invoice-preview">
           <button type="button" className="text-link" onClick={() => setPreview(false)}>
-            Close preview
+            {t('Close preview')}
           </button>
-          <iframe title={`Invoice ${order.order_number}`} src={file.url} />
+          <iframe title={t('Invoice {number}', { number: order.order_number })} src={file.url} />
           <a href={file.url} download={file.name}>
-            Download PDF if the preview is unavailable
+            {t('Download PDF if the preview is unavailable')}
           </a>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { useLanguage, LanguageSwitch } from '../i18n/Language'
 import { ArrowRight, Check, Gift, LocateFixed, MapPin, Mic, Truck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -12,6 +13,7 @@ import '../onboarding.css'
 const STEPS = ['name', 'delivery', 'tour']
 
 export default function Onboarding() {
+  const { t } = useLanguage()
   const { user, ready, updateUser } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -35,7 +37,7 @@ export default function Onboarding() {
     api.get('/system-settings/public/').then(({ data }) => setPinCodes(Array.isArray(data.delivery_pin_codes) ? data.delivery_pin_codes : [])).catch(() => setPinCodes([]))
   }, [])
 
-  if (!ready) return <div className="state-card">Loading your account…</div>
+  if (!ready) return <div className="state-card">{t('Loading your account…')}</div>
   if (!user) return <Navigate to="/login" replace />
 
   const saveProfile = async (extra = {}) => {
@@ -63,7 +65,7 @@ export default function Onboarding() {
 
   const submitPin = (event) => {
     event.preventDefault(); setPinMessage('')
-    if (pinCodes?.length && !pinCodes.includes(pin)) { setPinMessage('We don’t deliver to this PIN yet. You can still browse the store.'); return }
+    if (pinCodes?.length && !pinCodes.includes(pin)) { setPinMessage(t('We don’t deliver to this PIN yet. You can still browse the store.')); return }
     try { localStorage.setItem('pandiyan_pin', pin) } catch { /* Optional storage. */ }
     window.dispatchEvent(new CustomEvent('store:delivery-changed', { detail: { pin } }))
     setStep(2)
@@ -81,45 +83,46 @@ export default function Onboarding() {
   return <section className="onboarding">
     <div className="onboarding-card">
       <header className="onboarding-head">
-        <Link to="/" className="onboarding-brand" aria-label="Pandiyan Stores home"><span className="store-emblem"><StoreLogo /></span> Pandiyan Stores</Link>
-        <ol className="onboarding-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>{STEPS.map((key, index) => <li key={key} className={index < step ? 'done' : index === step ? 'current' : ''}>{index < step ? <Check size={12} /> : index + 1}</li>)}</ol>
+        <Link to="/" className="onboarding-brand" aria-label={t('Pandiyan Stores home')}><span className="store-emblem"><StoreLogo /></span> Pandiyan Stores</Link>
+        <LanguageSwitch />
+        <ol className="onboarding-progress" aria-label={t('Step {step} of {total}', { step: step + 1, total: STEPS.length })}>{STEPS.map((key, index) => <li key={key} className={index < step ? 'done' : index === step ? 'current' : ''}>{index < step ? <Check size={12} /> : index + 1}</li>)}</ol>
       </header>
 
       {current === 'name' && <form onSubmit={submitName} className="form-stack">
-        <span className="eyebrow">WELCOME</span>
-        <h1>Vanakkam! Let’s set up your account</h1>
-        <p className="onboarding-lead">Tell us your name so our delivery partners know who to ask for.</p>
-        <label className="field"><span>Your name</span><input required autoFocus autoComplete="name" maxLength={150} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Lakshmi Pandiyan" /></label>
-        <label className="field"><span>Email (optional, for invoices)</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-        {error && <div className="notice error">{error}</div>}
-        <button className="button primary full" disabled={busy || !name.trim()}>{busy ? 'Saving…' : <>Continue <ArrowRight size={16} /></>}</button>
+        <span className="eyebrow">{t('WELCOME')}</span>
+        <h1>{t('Vanakkam! Let’s set up your account')}</h1>
+        <p className="onboarding-lead">{t('Tell us your name so our delivery partners know who to ask for.')}</p>
+        <label className="field"><span>{t('Your name')}</span><input required autoFocus autoComplete="name" maxLength={150} value={name} onChange={(event) => setName(event.target.value)} placeholder={t('e.g. Lakshmi Pandiyan')} /></label>
+        <label className="field"><span>{t('Email (optional, for invoices)')}</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+        {error && <div className="notice error">{t(error)}</div>}
+        <button className="button primary full" disabled={busy || !name.trim()}>{busy ? t('Saving…') : <>{t('Continue')} <ArrowRight size={16} /></>}</button>
       </form>}
 
       {current === 'delivery' && <form onSubmit={submitPin} className="form-stack">
         <span className="onboarding-icon"><MapPin size={26} /></span>
-        <h1>Where should we deliver?</h1>
-        <p className="onboarding-lead">Turn on location and we’ll fill in your area for you.</p>
+        <h1>{t('Where should we deliver?')}</h1>
+        <p className="onboarding-lead">{t('Turn on location and we’ll fill in your area for you.')}</p>
         {locationState === 'on'
-          ? <div className="location-pin" role="status"><MapPin size={20} /><div><strong>{foundArea || 'Location is on'}</strong><small>{foundArea ? 'At checkout we’ll fill in your address. You only add your house number.' : 'Type your PIN code below to check delivery.'}</small></div></div>
-          : <button type="button" className="button secondary full" disabled={locationState === 'busy'} onClick={enableLocation}><LocateFixed size={17} /> {locationState === 'busy' ? 'Turning on location…' : 'Turn on location'}</button>}
+          ? <div className="location-pin" role="status"><MapPin size={20} /><div><strong>{foundArea || t('Location is on')}</strong><small>{foundArea ? t('At checkout we’ll fill in your address. You only add your house number.') : t('Type your PIN code below to check delivery.')}</small></div></div>
+          : <button type="button" className="button secondary full" disabled={locationState === 'busy'} onClick={enableLocation}><LocateFixed size={17} /> {locationState === 'busy' ? t('Turning on location…') : t('Turn on location')}</button>}
         {locationError && <p className="notice error" role="alert">{locationError}</p>}
-        <label className="field"><span>{locationState === 'on' ? 'Your PIN code' : 'Or type your PIN code'}</span><input required inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} placeholder="6-digit PIN" value={pin} onChange={(event) => { setPin(event.target.value.replace(/\D/g, '')); setPinMessage('') }} /></label>
-        {pinCodes?.length > 0 && <p className="otp-hint">We currently deliver to {pinCodes.join(', ')}.</p>}
-        {pinMessage && <div className="notice" role="status">{pinMessage}</div>}
-        <button className="button primary full">Check delivery <ArrowRight size={16} /></button>
-        <button type="button" className="text-button onboarding-skip" onClick={() => setStep(2)}>Skip for now</button>
+        <label className="field"><span>{locationState === 'on' ? t('Your PIN code') : t('Or type your PIN code')}</span><input required inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} placeholder={t('6-digit PIN')} value={pin} onChange={(event) => { setPin(event.target.value.replace(/\D/g, '')); setPinMessage('') }} /></label>
+        {pinCodes?.length > 0 && <p className="otp-hint">{t('We currently deliver to')} {pinCodes.join(', ')}.</p>}
+        {pinMessage && <div className="notice" role="status">{t(pinMessage)}</div>}
+        <button className="button primary full">{t('Check delivery')} <ArrowRight size={16} /></button>
+        <button type="button" className="text-button onboarding-skip" onClick={() => setStep(2)}>{t('Skip for now')}</button>
       </form>}
 
       {current === 'tour' && <div className="form-stack">
-        <h1>Shopping, made easy</h1>
-        <p className="onboarding-lead">A few things you can do with Pandiyan Stores:</p>
+        <h1>{t('Shopping, made easy')}</h1>
+        <p className="onboarding-lead">{t('A few things you can do with Pandiyan Stores:')}</p>
         <ul className="onboarding-features">
-          <li><span><Mic size={20} /></span><div><strong>Search by voice</strong><small>Tap the mic in the search bar and say what you need — in English or Tamil.</small></div></li>
-          <li><span><Truck size={20} /></span><div><strong>Fast local delivery</strong><small>Fresh groceries and essentials delivered from our Theni store.</small></div></li>
-          <li><span><Gift size={20} /></span><div><strong>Refer &amp; earn</strong><small>Invite friends and earn wallet credit on their orders.</small></div></li>
+          <li><span><Mic size={20} /></span><div><strong>{t('Search by voice')}</strong><small>{t('Tap the mic in the search bar and say what you need — in English or Tamil.')}</small></div></li>
+          <li><span><Truck size={20} /></span><div><strong>{t('Fast local delivery')}</strong><small>{t('Fresh groceries and essentials delivered from our Theni store.')}</small></div></li>
+          <li><span><Gift size={20} /></span><div><strong>{t('Refer & earn')}</strong><small>{t('Invite friends and earn wallet credit on their orders.')}</small></div></li>
         </ul>
-        {error && <div className="notice error">{error}</div>}
-        <button type="button" className="button primary full" disabled={busy} onClick={finish}>{busy ? 'Getting things ready…' : <>Start shopping <ArrowRight size={16} /></>}</button>
+        {error && <div className="notice error">{t(error)}</div>}
+        <button type="button" className="button primary full" disabled={busy} onClick={finish}>{busy ? t('Getting things ready…') : <>{t('Start shopping')} <ArrowRight size={16} /></>}</button>
       </div>}
     </div>
   </section>

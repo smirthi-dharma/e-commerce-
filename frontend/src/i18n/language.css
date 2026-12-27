@@ -1,0 +1,91 @@
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 40px;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--green-dark);
+  background: var(--surface, #fff);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.language-switch:hover { background: var(--mint); }
+.language-switch:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.simple-page-title .language-switch { margin-left: auto; }
+.onboarding-head:has(.language-switch) { flex-wrap: wrap; gap: 10px; }
+
+/* Allow enough space for Tamil vowel marks and longer button labels. */
+.language-switch [lang="ta"],
+html[lang="ta"] body {
+  font-family: "Noto Sans Tamil", "Nirmala UI", Latha, system-ui, sans-serif;
+}
+html[lang="ta"] :is(h1, h2, h3, .button, .eyebrow, .section-kicker, .quick-add, .mobile-bottom-item, .profile-quick-links) {
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+html[lang="ta"] .quick-store :is(.button, .quick-add, .product-title, .quick-section-heading, .delivery-picker strong) {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[lang="ta"] .quick-store .header-main { column-gap: 12px; }
+html[lang="ta"] .quick-store .brand small { display: none; }
+html[lang="ta"] .quick-store .delivery-picker { min-width: 0; }
+html[lang="ta"] .quick-store .delivery-picker strong { font-size: 13px; }
+html[lang="ta"] .quick-store .delivery-picker small { white-space: normal; font-size: 11px; }
+html[lang="ta"] .quick-store .nav-content { gap: 18px; overflow-x: auto; }
+html[lang="ta"] .quick-store .quick-hero h1 { line-height: 1.5; }
+html[lang="ta"] .quick-store .quick-hero p { line-height: 1.7; }
+html[lang="ta"] .quick-store .quick-collections h2 { font-size: clamp(14px, 1.5vw, 20px); }
+html[lang="ta"] .quick-store .quick-section-heading h2 { font-size: clamp(17px, 2vw, 23px); }
+html[lang="ta"] .quick-store .quick-section-heading a { flex-shrink: 0; }
+html[lang="ta"] .quick-store .quick-add { padding-inline: 8px; min-width: 0; }
+html[lang="ta"] .quick-store .floating-basket b { max-width: 43%; }
+html[lang="ta"] .quick-store .mobile-bottom-item { font-size: 10px; min-width: 0; }
+html[lang="ta"] .quick-store .quick-referral { flex-wrap: wrap; }
+html[lang="ta"] .quick-store :is(.summary-line, .summary-total) { gap: 8px; }
+
+@media (min-width: 851px) and (max-width: 1100px) {
+  .quick-store .header-main:has(.language-switch) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .quick-store .header-main .language-switch { grid-area: 1 / 3; }
+  .quick-store .header-main .header-actions { grid-column: 4; }
+}
+@media (max-width: 850px) {
+  .quick-store .header-main .language-switch { grid-area: 2 / 2; justify-self: end; }
+  .quick-store .header-main .delivery-picker { grid-area: 2 / 1; }
+  .quick-store .header-main .store-search { grid-row: 3; }
+  html[lang="ta"] .quick-store .mobile-referral-cta { font-size: 11px; padding-inline: 9px; }
+  html[lang="ta"] .quick-store .delivery-picker strong { font-size: 11px; }
+  html[lang="ta"] .quick-store .delivery-picker small { font-size: 10px; }
+}
+@media (max-width: 480px) {
+  html[lang="ta"] .quick-store .mobile-bottom-item { font-size: 9px; }
+  html[lang="ta"] .quick-store .mobile-referral-cta svg { display: none; }
+  html[lang="ta"] .quick-store .mobile-referral-cta { font-size: 10px; }
+}
+html[lang="ta"] .quick-store .quick-hero { height: auto; }
+html[lang="ta"] .quick-store .quick-hero-copy { max-width: 59%; }
+html[lang="ta"] .quick-store .quick-hero .hero-button { line-height: 1.6; font-size: 14px; }
+html[lang="ta"] .quick-store .quick-hero p { font-size: clamp(13px, 1.15vw, 16px); }
+html[lang="ta"] .quick-store .quick-hero::before {
+  background: linear-gradient(90deg, #2b773b 0%, #2b773bea 40%, #2b773b99 58%, transparent 78%);
+}
+html[lang="ta"] .quick-store .quick-hero h1 { font-size: clamp(21px, 2.4vw, 32px); }
+html[lang="ta"] .quick-store .cart-action small { white-space: normal; }
+html[lang="ta"] .quick-store .floating-basket small { line-height: 1.5; }
+@media (max-width: 600px) {
+  html[lang="ta"] .quick-store .quick-hero-image { height: 100%; object-position: 62% center; mask-image: none; }
+  html[lang="ta"] .quick-store .quick-hero-copy { max-width: 75%; padding: 16px; }
+  html[lang="ta"] .quick-store .quick-hero::before {
+    background: linear-gradient(90deg, #226733 5%, #226733ed 45%, #22673399 71%, transparent 96%);
+  }
+  html[lang="ta"] .quick-store .quick-hero h1 { font-size: 18px; }
+  html[lang="ta"] .quick-store .quick-hero p { font-size: 12px; }
+  html[lang="ta"] .quick-store .quick-hero .hero-button { font-size: 12px; margin-top: 4px; }
+}

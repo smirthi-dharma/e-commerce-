@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import { ArrowRight, ShoppingBag } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useEffect, useState } from 'react'
@@ -11,11 +12,13 @@ import StorePromotions from '../components/StorePromotions'
 
 const rows = data => data.results || data
 function Shelf({ title, caption, items, to = '/products' }) {
+  const { t } = useLanguage()
   if (!items.length) return null
-  return <section className="quick-shelf"><div className="quick-section-heading"><div><h2>{title}</h2><p>{caption}</p></div><Link to={to}>See all <ArrowRight size={17} /></Link></div><div className="product-grid">{items.map(product => <ProductCard key={product.id} product={product} />)}</div></section>
+  return <section className="quick-shelf"><div className="quick-section-heading"><div><h2>{title}</h2><p>{caption}</p></div><Link to={to}>{t('See all')} <ArrowRight size={17} /></Link></div><div className="product-grid">{items.map(product => <ProductCard key={product.id} product={product} />)}</div></section>
 }
 
 export default function Home() {
+  const { t } = useLanguage()
   const { categories = [], store } = useOutletContext()
   const { user } = useAuth()
   const location = useLocation()
@@ -44,18 +47,18 @@ export default function Home() {
     return () => controller.abort()
   }, [user?.id, retry])
   return <div className="quick-home wrap">
-    {store.accepting_orders === false && <p className="notice" role="status">{store.availability_message} You can still browse and save your basket.</p>}
+    {store.accepting_orders === false && <p className="notice" role="status">{store.availability_message} {t('You can still browse and save your basket.')}</p>}
     <ShoppingHero banner={data.banners[0]} />
-    <section className="quick-categories" aria-labelledby="category-heading"><div className="quick-section-heading"><h2 id="category-heading">Shop by category</h2><Link to="/categories">See all <ArrowRight size={17} /></Link></div>
-      <nav className="visual-categories" aria-label="Shop by category">{categories.slice(0, 8).map(category => <Link key={category.id} to={`/products?category=${category.id}`}><CategoryVisual name={category.name} imageUrl={category.image_url} /><strong>{category.name}</strong></Link>)}{!categories.length && <Link to="/products"><span className="category-visual category-all"><ShoppingBag size={30} /></span><strong>Shop all</strong></Link>}</nav>
+    <section className="quick-categories" aria-labelledby="category-heading"><div className="quick-section-heading"><h2 id="category-heading">{t('Shop by category')}</h2><Link to="/categories">{t('See all')} <ArrowRight size={17} /></Link></div>
+      <nav className="visual-categories" aria-label={t('Shop by category')}>{categories.slice(0, 8).map(category => <Link key={category.id} to={`/products?category=${category.id}`}><CategoryVisual name={category.name} imageUrl={category.image_url} /><strong>{category.name}</strong></Link>)}{!categories.length && <Link to="/products"><span className="category-visual category-all"><ShoppingBag size={30} /></span><strong>{t('Shop all')}</strong></Link>}</nav>
     </section>
-    {error ? <div className="shop-load-error"><ErrorState message={error} /><button className="button secondary" onClick={() => setRetry(v => v + 1)}>Try again</button></div> : loading ? <ProductSkeletons /> : !data.recommended.length ? <div className="empty-state"><ShoppingBag size={34} /><h2>We’re stocking the shelves</h2><p>Check back soon for your everyday essentials.</p></div> : <>
-      <Shelf title={data.repeat.length ? 'Buy again' : 'Your everyday picks'} caption={data.repeat.length ? 'Your previous purchases, at today’s prices.' : 'Available essentials selected by your store.'} items={data.repeat.length ? data.repeat : data.recommended} to={data.repeat.length ? '/products?collection=buy-again' : '/products'} />
+    {error ? <div className="shop-load-error"><ErrorState message={error} /><button className="button secondary" onClick={() => setRetry(v => v + 1)}>{t('Try again')}</button></div> : loading ? <ProductSkeletons /> : !data.recommended.length ? <div className="empty-state"><ShoppingBag size={34} /><h2>{t('We’re stocking the shelves')}</h2><p>{t('Check back soon for your everyday essentials.')}</p></div> : <>
+      <Shelf title={data.repeat.length ? t('Buy again') : t('Your everyday picks')} caption={data.repeat.length ? t('Your previous purchases, at today’s prices.') : t('Available essentials selected by your store.')} items={data.repeat.length ? data.repeat : data.recommended} to={data.repeat.length ? '/products?collection=buy-again' : '/products'} />
       <StorePromotions categories={categories} banners={data.banners.slice(1)} />
-      <Shelf title="More value, every day" caption="Savings against genuine MRP or previous selling prices." items={data.deals} to="/products?collection=deals" />
-      {data.repeat.length > 0 && <Shelf title="Explore your store" caption="Everyday essentials for your home." items={data.recommended} />}
-      <Shelf title="Recently viewed" caption="Pick up where you left off." items={data.recent} />
+      <Shelf title={t('More value, every day')} caption={t('Savings against genuine MRP or previous selling prices.')} items={data.deals} to="/products?collection=deals" />
+      {data.repeat.length > 0 && <Shelf title={t('Explore your store')} caption={t('Everyday essentials for your home.')} items={data.recommended} />}
+      <Shelf title={t('Recently viewed')} caption={t('Pick up where you left off.')} items={data.recent} />
     </>}
-    <Link to="/referrals" className="quick-referral"><span className="referral-symbol"><ShoppingBag size={28} /></span><div><h2>Share your store. Earn rewards.</h2><p>Invite friends and see your referral rewards.</p></div><span className="referral-link">Discover rewards <ArrowRight size={18} /></span></Link>
+    <Link to="/referrals" className="quick-referral"><span className="referral-symbol"><ShoppingBag size={28} /></span><div><h2>{t('Share your store. Earn rewards.')}</h2><p>{t('Invite friends and see your referral rewards.')}</p></div><span className="referral-link">{t('Discover rewards')} <ArrowRight size={18} /></span></Link>
   </div>
 }

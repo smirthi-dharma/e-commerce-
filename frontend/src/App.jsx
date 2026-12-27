@@ -1,3 +1,4 @@
+import { useLanguage, LanguageProvider } from './i18n/Language'
 import { lazy, Suspense } from 'react'
 
 const Categories = lazy(() => import('./pages/Categories'))
@@ -35,9 +36,10 @@ const ShoppingLists = lazy(() => import('./pages/ShoppingLists'))
 const Onboarding = lazy(() => import('./pages/Onboarding'))
 
 function Guard({ admin = false, adminModule, adminRoles, children }) {
+  const { t } = useLanguage()
   const { user, ready } = useAuth()
   const location = useLocation()
-  if (!ready) return <div className="state-card">Loading your account…</div>
+  if (!ready) return <div className="state-card">{t('Loading your account…')}</div>
   if (!user) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
   if (admin && !hasAdminAccess(user)) return <Navigate to="/" replace />
   if (adminModule && !canAccessAdminModule(user, adminModule)) return <Navigate to="/admin" replace />
@@ -46,7 +48,15 @@ function Guard({ admin = false, adminModule, adminRoles, children }) {
 }
 
 export default function App() {
-  return <Suspense fallback={<div className="state-card">Loading page…</div>}><Routes>
+  const { pathname } = useLocation()
+  return <LanguageProvider admin={pathname === '/admin' || pathname.startsWith('/admin/')}>
+    <StoreRoutes />
+  </LanguageProvider>
+}
+
+function StoreRoutes() {
+  const { t } = useLanguage()
+  return <Suspense fallback={<div className="state-card">{t('Loading page…')}</div>}><Routes>
   <Route path="welcome" element={<Onboarding />} />
   <Route element={<StoreLayout />}>
     <Route index element={<Home />} />
@@ -57,11 +67,11 @@ export default function App() {
     <Route path="cart" element={<Cart />} />
     <Route path="demo-basket" element={<DemoBasket />} />
     <Route path="delivery-info" element={<Navigate to="/delivery-policy" replace />} />
-    <Route path="terms-and-conditions" element={<Suspense fallback={<div className="state-card">Loading policy…</div>}><PolicyPage policy="terms" /></Suspense>} />
-    <Route path="privacy-policy" element={<Suspense fallback={<div className="state-card">Loading policy…</div>}><PolicyPage policy="privacy" /></Suspense>} />
-    <Route path="delivery-policy" element={<Suspense fallback={<div className="state-card">Loading policy…</div>}><PolicyPage policy="delivery" /></Suspense>} />
-    <Route path="return-refund-policy" element={<Suspense fallback={<div className="state-card">Loading policy…</div>}><PolicyPage policy="returns" /></Suspense>} />
-    <Route path="ugc-policy" element={<Suspense fallback={<div className="state-card">Loading policy…</div>}><PolicyPage policy="ugc" /></Suspense>} />
+    <Route path="terms-and-conditions" element={<Suspense fallback={<div className="state-card">{t('Loading policy…')}</div>}><PolicyPage policy="terms" /></Suspense>} />
+    <Route path="privacy-policy" element={<Suspense fallback={<div className="state-card">{t('Loading policy…')}</div>}><PolicyPage policy="privacy" /></Suspense>} />
+    <Route path="delivery-policy" element={<Suspense fallback={<div className="state-card">{t('Loading policy…')}</div>}><PolicyPage policy="delivery" /></Suspense>} />
+    <Route path="return-refund-policy" element={<Suspense fallback={<div className="state-card">{t('Loading policy…')}</div>}><PolicyPage policy="returns" /></Suspense>} />
+    <Route path="ugc-policy" element={<Suspense fallback={<div className="state-card">{t('Loading policy…')}</div>}><PolicyPage policy="ugc" /></Suspense>} />
     <Route path="checkout" element={<Guard><Checkout /></Guard>} />
     <Route path="login" element={<Login />} />
     <Route path="register" element={<Register />} />

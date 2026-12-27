@@ -1,9 +1,11 @@
+import { useLanguage } from '../i18n/Language'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { errorMessage } from '../services/api'
 import { useCart } from '../context/CartContext'
 
 export default function ReorderButton({ order }) {
+  const { t } = useLanguage()
   const cart = useCart()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -18,5 +20,5 @@ export default function ReorderButton({ order }) {
       setMessage(products.length ? 'Available items added at current prices. Review quantities in your basket.' : 'These products are currently unavailable.')
     } catch (exception) { setMessage(errorMessage(exception)) } finally { setBusy(false) }
   }
-  return <div><button type="button" className="button secondary small" disabled={busy} onClick={reorder}>{busy ? 'Checking stock…' : 'Buy again'}</button>{message && <p role="status">{message} <Link to="/cart">View basket</Link></p>}</div>
+  return <div><button type="button" className="button secondary small" disabled={busy} onClick={reorder}>{busy ? t('Checking stock…') : t('Buy again')}</button>{message && <p role="status">{t(message)} <Link to="/cart">{t('View basket')}</Link></p>}</div>
 }
