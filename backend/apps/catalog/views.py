@@ -3,11 +3,11 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.pagination import PageNumberPagination
 from django.db.models import Q
 from django.db.models.functions import Coalesce
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 from datetime import datetime, time, timedelta
-from django.db.models import Avg, Exists, F, OuterRef, Sum
+from django.db.models import Avg, Case, Count, DecimalField, Exists, F, IntegerField, Max, Min, OuterRef, Subquery, Sum, Value, When
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import PermissionDenied
@@ -104,14 +104,162 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
             from apps.referrals.models import ReferralProgram
             rates = effective_commission_rates(ReferralProgram.current())
             queryset = queryset.filter(category_id__in={rate["category_id"] for rate in rates if rate["amount"] > 0})
+        if self.action == "list" and self._wants_grouped_variants(bool(ids), collection):
+            queryset = group_variants(queryset)
         return queryset
+
+    def _wants_grouped_variants(self, has_ids, collection):
+        # Opt-in, so a lookup of exact products (reorder, recently viewed, buy again) still returns each one.
+        params = self.request.query_params
+        return params.get("group_variants") in {"1", "true"} and not has_ids and collection != "buy-again" and not params.get("variant_group")
+
+
+def group_variants(queryset):
+    """Keep one product per variant group: the cheapest one that matches the current filters.
+
+    Products without a group are all kept. Each kept product is annotated with how many
+    variants of its group a shopper can buy, and their lowest and highest price.
+    """
+    from .availability import sale_date_filter
+    cheapest = queryset.filter(variant_group=OuterRef("variant_group")).order_by("price", "pk").values("pk")[:1]
+    siblings = Product.objects.filter(
+        sale_date_filter(), variant_group=OuterRef("variant_group"),
+        is_active=True, category__is_active=True, stock__gt=0,
+    ).order_by().values("variant_group")
+    grouped = Q(variant_group__gt="")
+
+    def per_group(aggregate, output_field=None):
+        return Case(When(grouped, then=Subquery(siblings.annotate(value=aggregate).values("value")[:1], output_field=output_field)), default=Value(None), output_field=output_field)
+
+    money = DecimalField(max_digits=10, decimal_places=2)
+    return queryset.filter(Q(variant_group="") | Q(pk=Subquery(cheapest))).annotate(
+        variant_count=per_group(Count("pk"), IntegerField()),
+        variant_price_min=per_group(Min("price"), money),
+        variant_price_max=per_group(Max("price"), money),
+    )
+
+MAX_VARIANTS_PER_REQUEST = 50
+PACK_SIZE_ATTRIBUTES = {"weight", "quantity", "volume", "pack size", "pack", "size (weight)"}
+
+
+def _json_value(raw, default):
+    import json
+    if raw in (None, ""):
+        return default
+    if isinstance(raw, (dict, list)):
+        return raw
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _unique_slug(base, taken):
+    from django.utils.text import slugify
+    root = (slugify(base) or "product")[:160]
+    slug, counter = root, 2
+    while slug in taken or Product.objects.filter(slug=slug).exists():
+        slug, counter = f"{root}-{counter}", counter + 1
+    taken.add(slug)
+    return slug
+
+
+def _new_variant_group(name):
+    from django.utils.text import slugify
+    root = (slugify(name) or "variants")[:90]
+    group, counter = root, 2
+    while Product.objects.filter(variant_group=group).exists():
+        group, counter = f"{root}-{counter}", counter + 1
+    return group
+
 
 class AdminProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.select_related("category").all()
     serializer_class = AdminProductSerializer
     permission_classes = [IsStoreAdmin]
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ["variant_group"]
     search_fields = ["name", "sku"]
+
+    @action(detail=False, methods=["post"], url_path="bulk-variants")
+    def bulk_variants(self, request):
+        """Create one product per variant (e.g. every size x colour) in a single all-or-nothing step.
+
+        `product` holds the fields every variant shares; `variants` lists what differs:
+        `variant_options`, `sku`, `price`, `mrp`, `stock` and optionally `pack_size` or `image_url`.
+        A shared `image` upload applies to every variant unless `variant_image_<n>` replaces it.
+        """
+        from django.db import transaction
+        from .serializers import clean_variant_options
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+        shared = _json_value(request.data.get("product"), {})
+        rows = _json_value(request.data.get("variants"), [])
+        if not isinstance(shared, dict):
+            return Response({"product": ["Send the shared product details as an object."]}, status=400)
+        if not isinstance(rows, list) or not rows:
+            return Response({"variants": ["Add at least one variant."]}, status=400)
+        if len(rows) > MAX_VARIANTS_PER_REQUEST:
+            return Response({"variants": [f"Add at most {MAX_VARIANTS_PER_REQUEST} variants at a time."]}, status=400)
+        name = str(shared.get("name") or "").strip()
+        if not name:
+            return Response({"name": ["Enter the product name."]}, status=400)
+
+        errors, seen_options, seen_skus, cleaned_rows = {}, set(), set(), []
+        for index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                errors[index] = {"variant": ["Each variant must be an object."]}
+                continue
+            try:
+                options = clean_variant_options(row.get("variant_options"))
+            except DRFValidationError as error:
+                errors[index] = {"variant_options": error.detail}
+                continue
+            if not options:
+                errors[index] = {"variant_options": ["Choose at least one option for this variant."]}
+                continue
+            key = tuple(sorted((k.casefold(), v.casefold()) for k, v in options.items()))
+            if key in seen_options:
+                errors[index] = {"variant_options": ["This combination is listed twice."]}
+                continue
+            seen_options.add(key)
+            sku = str(row.get("sku") or "").strip()
+            if sku and sku.casefold() in seen_skus:
+                errors[index] = {"sku": ["Each variant needs its own SKU."]}
+                continue
+            seen_skus.add(sku.casefold())
+            cleaned_rows.append((index, row, options))
+        if errors:
+            return Response({"variants": errors}, status=400)
+
+        group = str(shared.get("variant_group") or "").strip() or _new_variant_group(name)
+        shared_image = request.FILES.get("image")
+        blocked = {"id", "variants", "variant_options", "variant_group", "name", "slug", "image", "remove_image"}
+        base = {key: value for key, value in shared.items() if key not in blocked}
+        taken_slugs, created = set(), []
+        from apps.customer_services.views import audit_admin_change
+        with transaction.atomic():
+            for index, row, options in cleaned_rows:
+                label = " / ".join(options.values())
+                pack_size = row.get("pack_size")
+                if not pack_size:
+                    pack_size = next((value for attr, value in options.items() if attr.casefold() in PACK_SIZE_ATTRIBUTES), base.get("pack_size", ""))
+                data = {**base, **{key: row[key] for key in ("sku", "price", "mrp", "stock", "regular_price", "wholesale_price", "wholesale_min_quantity", "image_url") if key in row}}
+                data.update(name=f"{name} – {label}"[:150], slug=_unique_slug(f"{name} {label}", taken_slugs), variant_group=group, variant_options=options, pack_size=pack_size or "")
+                image = request.FILES.get(f"variant_image_{index}") or shared_image
+                if image:
+                    image.seek(0)
+                    data["image"] = image
+                serializer = AdminProductSerializer(data=data, context=self.get_serializer_context())
+                if not serializer.is_valid():
+                    errors[index] = serializer.errors
+                    continue
+                product = serializer.save()
+                audit_admin_change(request, product, "create", {"sku": product.sku, "variant_group": group})
+                created.append(product)
+            if errors:
+                transaction.set_rollback(True)
+                return Response({"variants": errors}, status=400)
+        return Response({"variant_group": group, "products": AdminProductSerializer(created, many=True, context=self.get_serializer_context()).data}, status=201)
 
     def destroy(self, request, *args, **kwargs):
         product = self.get_object()

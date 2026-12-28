@@ -7,6 +7,8 @@ import { money } from './StorefrontTools'
 import { productImageSource } from '../utils/catalogueArtwork'
 import { deliveryQuote } from '../utils/delivery'
 import { wholesaleTier } from '../utils/cart'
+import { groupName, variantSummaryText } from '../utils/productVariants'
+import '../variants.css'
 
 export function Loading({ label = 'Loading your shop…' }) {
   return <div className="state-card"><LoaderCircle className="spin" size={25} aria-hidden="true" /><span>{label}</span></div>
@@ -16,11 +18,14 @@ export function ErrorState({ message }) {
   return <div className="notice error" role="alert">{message || 'We could not load this right now.'}</div>
 }
 
+// ₹399 or ₹399.50: whole rupees without the .00, as on price tags.
+const shortRupees = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(Number(value) || 0)
+
 export function ProductPrice({ product }) {
   const price = Number(product.price)
   const mrp = Number(product.mrp_is_sample ? product.regular_price : product.mrp || product.regular_price)
   const discount = mrp > price ? Math.round((mrp - price) / mrp * 100) : 0
-  const format = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(value)
+  const format = shortRupees
   return <div className="product-pricing">
     <strong>{format(price)}</strong>
     {mrp > price && <s aria-label={`${product.mrp_is_sample || !product.mrp ? 'Previous price' : 'MRP'} ${format(mrp)}`}>{format(mrp)}</s>}
@@ -78,20 +83,24 @@ export function ProductCard({ product }) {
   const { items, add, setQuantity } = useCart()
   const quantity = items.find(item => item.id === product.id)?.quantity || 0
   const unavailable = !product.in_stock || product.stock < 1
+  // On shop listings one card stands for a whole variant group; shoppers choose the option on the product page.
+  const group = product.variant_summary
+  const name = group ? groupName(product) : product.name
+  const priceRange = group && group.price_min !== group.price_max ? `${shortRupees(group.price_min)} – ${shortRupees(group.price_max)}` : ''
   return <article className="product-card">
-    <Link to={`/products/${product.id}`} className="product-image" aria-label={`View ${product.name}`}>
+    <Link to={`/products/${product.id}`} className="product-image" aria-label={`View ${name}`}>
       <ProductImage product={product} />
       {product.display_badge && <span className={`catalogue-badge badge-${product.badge}`}>{product.display_badge}</span>}
     </Link>
     <div className="product-info">
       <span className="product-category"><ShoppingBag size={10} aria-hidden="true" /> {product.category_name}</span>
-      <Link to={`/products/${product.id}`} className="product-title">{product.name}</Link>
-      <span className="product-pack">{product.pack_size || 'Per item'}</span>
+      <Link to={`/products/${product.id}`} className="product-title">{name}</Link>
+      <span className="product-pack">{group ? variantSummaryText(group) : product.pack_size || 'Per item'}</span>
       {product.brand && <small>{product.brand}</small>}
-      {product.unit_price_label && <small>{product.unit_price_label}</small>}
-      <WholesaleNudge product={product} quantity={quantity} compact />
+      {group ? priceRange && <small className="variant-price-range">{priceRange}</small> : product.unit_price_label && <small>{product.unit_price_label}</small>}
+      {!group && <WholesaleNudge product={product} quantity={quantity} compact />}
       <div className="product-buy"><ProductPrice product={product} />
-        {quantity ? <div className="quantity-control compact cart-stepper"><button type="button" aria-label={`Decrease ${product.name} quantity`} onClick={() => setQuantity(product.id, quantity - 1)}><Minus size={16} /></button><span aria-live="polite">{quantity}</span><button type="button" aria-label={`Increase ${product.name} quantity`} disabled={unavailable || quantity >= Math.min(product.stock, 99)} onClick={() => { add(product); recordActivity('add_to_cart', product.id) }}><Plus size={16} /></button></div> : <button className="quick-add" aria-label={`Add ${product.name} to cart`} disabled={unavailable} onClick={() => { add(product); recordActivity('add_to_cart', product.id) }}>{unavailable ? 'Sold out' : 'ADD'}</button>}
+        {group ? <Link className="quick-add choose-options" to={`/products/${product.id}`} aria-label={`Choose options for ${name}`}>OPTIONS</Link> : quantity ? <div className="quantity-control compact cart-stepper"><button type="button" aria-label={`Decrease ${product.name} quantity`} onClick={() => setQuantity(product.id, quantity - 1)}><Minus size={16} /></button><span aria-live="polite">{quantity}</span><button type="button" aria-label={`Increase ${product.name} quantity`} disabled={unavailable || quantity >= Math.min(product.stock, 99)} onClick={() => { add(product); recordActivity('add_to_cart', product.id) }}><Plus size={16} /></button></div> : <button className="quick-add" aria-label={`Add ${product.name} to cart`} disabled={unavailable} onClick={() => { add(product); recordActivity('add_to_cart', product.id) }}>{unavailable ? 'Sold out' : 'ADD'}</button>}
       </div>
     </div>
   </article>

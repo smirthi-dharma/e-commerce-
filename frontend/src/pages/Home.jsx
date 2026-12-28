@@ -30,7 +30,7 @@ export default function Home() {
     setLoading(true); setError('')
     let recent = []
     try { recent = JSON.parse(localStorage.getItem('pandiyan_viewed') || '[]').filter(Number.isInteger).slice(0, 12) } catch { /* Optional browsing history. */ }
-    const get = params => api.get('/products/', { params: { page_size: 6, ...params }, signal: controller.signal }).then(({ data }) => rows(data))
+    const get = params => api.get('/products/', { params: { page_size: 6, group_variants: 1, ...params }, signal: controller.signal }).then(({ data }) => rows(data))
     Promise.allSettled([
       get({}), get({ collection: 'deals' }), user ? get({ collection: 'buy-again' }) : Promise.resolve([]),
       recent.length ? get({ ids: recent.join(',') }) : Promise.resolve([]),

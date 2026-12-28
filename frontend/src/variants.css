@@ -1,0 +1,53 @@
+/* Product variants: admin builder and product-page picker */
+.variant-section { border:1px solid #dfe7e0; border-radius:10px; padding:14px; margin:4px 0; display:grid; gap:12px; min-width:0; }
+.variant-section legend { padding:0 6px; font-weight:700; font-size:12px; color:#2f4a38; }
+.variant-builder, .variant-options-editor { display:grid; gap:12px; min-width:0; }
+.variant-type { border:1px dashed #cfdccf; border-radius:8px; padding:12px; display:grid; gap:10px; background:#fbfdfa; }
+.variant-type-head, .variant-option-row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
+.variant-type-head .field, .variant-option-row .field { flex:1 1 140px; }
+.variant-type-head select { width:100%; padding:10px; border:1px solid #dfe7e0; border-radius:6px; }
+.variant-chips { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px; }
+.variant-chips li { display:inline-flex; align-items:center; gap:4px; background:#eaf5e7; color:#185c3d; border:1px solid #bcd9bd; border-radius:999px; padding:4px 6px 4px 10px; font-size:12px; font-weight:600; }
+.variant-chips button { display:inline-grid; place-items:center; border:0; background:transparent; color:inherit; cursor:pointer; padding:2px; min-width:22px; min-height:22px; border-radius:50%; }
+.variant-chips button:hover { background:#d3ead0; }
+.variant-value-entry { display:flex; gap:8px; }
+.variant-value-entry input { flex:1; min-width:0; padding:10px 12px; border:1px solid #dfe7e0; border-radius:6px; font-size:12px; }
+.variant-presets { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.variant-presets small { color:var(--muted); font-size:11px; }
+.variant-presets button { border:1px solid #d8e6d8; background:white; border-radius:999px; padding:4px 10px; font-size:11px; cursor:pointer; min-height:28px; }
+.variant-presets button:hover { border-color:#176b45; color:#176b45; }
+.variant-fill { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+.variant-fill .field { flex:1 1 96px; min-width:96px; }
+.variant-fill .button { flex:1 1 100%; }
+.variant-grid-wrap { overflow-x:auto; border:1px solid #e3ebe3; border-radius:8px; }
+.variant-grid { width:100%; border-collapse:collapse; font-size:12px; min-width:640px; }
+.variant-grid th, .variant-grid td { padding:6px 8px; border-bottom:1px solid #eef3ee; text-align:left; vertical-align:middle; }
+.variant-grid thead th { background:#f5f9f4; font-size:11px; color:#42574a; white-space:nowrap; }
+.variant-grid tbody th { font-weight:700; white-space:nowrap; }
+.variant-grid input:not([type=checkbox]) { width:100%; min-width:70px; padding:7px 8px; border:1px solid #dfe7e0; border-radius:5px; font-size:12px; }
+.variant-grid input[type=file] { min-width:150px; padding:4px; font-size:11px; border:0; }
+.variant-grid input[type=checkbox] { accent-color:var(--green); width:18px; height:18px; }
+.variant-grid tr.is-excluded th, .variant-grid tr.is-excluded td:not(:first-child) { opacity:.45; }
+.variant-grid tr.has-error th, .variant-grid tr.has-error td { background:#fff6f4; }
+.variant-row-error td { color:#a23a24; background:#fff6f4; font-size:11px; padding-top:0; }
+.variant-siblings ul { list-style:none; margin:6px 0 0; padding:0; display:grid; gap:4px; }
+.variant-siblings li { display:flex; gap:10px; align-items:center; font-size:12px; }
+.variant-siblings li small { color:var(--muted); flex:1; }
+.variant-picker { display:grid; gap:14px; margin-block:16px; }
+.variant-picker-group > span { display:block; font-size:13px; margin-bottom:8px; color:#42574a; }
+.variant-picker-group > div { display:flex; flex-wrap:wrap; gap:8px; }
+.variant-picker-group a { display:inline-grid; justify-items:center; gap:2px; min-width:48px; min-height:44px; padding:8px 14px; border:1px solid #d8e6d8; border-radius:8px; font-weight:600; background:white; }
+.variant-picker-group a small { font-weight:400; font-size:11px; color:var(--muted); }
+.variant-picker-group a[aria-current] { background:#eaf5e7; border-color:#176b45; box-shadow:inset 0 0 0 1px #176b45; }
+.variant-picker-group a.is-other-combination { border-style:dashed; color:#7c8477; }
+.admin-edit-grid .admin-product-form.has-variants { grid-column:1 / -1; }
+.variant-grid td:nth-child(3) input { min-width:120px; }
+.variant-option-row { flex-wrap:nowrap; }
+.variant-option-row .field { flex:1 1 0; min-width:0; }
+.variant-siblings > strong { display:block; font-size:12px; color:#2f4a38; }
+
+/* Shop cards that stand for a whole variant group */
+.product-card .choose-options { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+/* Phone styles spread the ADD button's contents apart; this button has one label, so keep it centred. */
+.quick-store .product-card .quick-add.choose-options { justify-content:center; }
+.product-card .variant-price-range { color:#5b6b5f; font-size:11px; }

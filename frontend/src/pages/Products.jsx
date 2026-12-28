@@ -22,7 +22,7 @@ export default function Products() {
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true); setError('')
-    const timer = setTimeout(() => api.get('/products/', { params: Object.fromEntries(params.entries()), signal: controller.signal })
+    const timer = setTimeout(() => api.get('/products/', { params: { ...Object.fromEntries(params.entries()), group_variants: 1 }, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return
         const results = data.results || data
