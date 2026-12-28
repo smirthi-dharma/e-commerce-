@@ -354,3 +354,178 @@ class SamplePriceTests(TestCase):
         self.assertEqual(data['total_pages'], 3)
         self.assertEqual(data['page_size'], 5)
         self.assertEqual(len(data['results']), 3)
+
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+
+class ProductVariantTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.category = Category.objects.create(name="Clothing", slug="clothing")
+        self.admin = User.objects.create_user(
+            email="variant-admin@example.test", password="Test-password-123!",
+            phone="9876500191", role=User.Role.ADMIN, is_staff=True,
+        )
+        self.client.force_authenticate(self.admin)
+
+    def bulk(self, variants, **product):
+        import json
+        shared = {"name": "Cotton T-shirt", "category": self.category.pk, "brand": "Pandiyan", **product}
+        return self.client.post("/api/v1/admin/products/bulk-variants/", {"product": json.dumps(shared), "variants": json.dumps(variants)}, format="multipart")
+
+    def test_bulk_creates_one_product_per_size_and_colour_with_own_price_and_stock(self):
+        response = self.bulk([
+            {"variant_options": {"Size": "M", "Colour": "Red"}, "sku": "TEE-M-RED", "price": "399", "stock": 5},
+            {"variant_options": {"Size": "L", "Colour": "Red"}, "sku": "TEE-L-RED", "price": "449", "mrp": "499", "stock": 0},
+        ])
+        self.assertEqual(response.status_code, 201, response.data)
+        medium, large = Product.objects.order_by("price")
+        self.assertEqual(medium.name, "Cotton T-shirt – M / Red")
+        self.assertEqual(medium.variant_options, {"Size": "M", "Colour": "Red"})
+        self.assertEqual((medium.stock, large.stock, large.mrp), (5, 0, Decimal("499")))
+        self.assertEqual(medium.variant_group, large.variant_group)
+        self.assertEqual(response.data["variant_group"], medium.variant_group)
+        self.assertEqual(medium.brand, "Pandiyan")
+        self.assertNotEqual(medium.slug, large.slug)
+
+    def test_weight_options_become_the_pack_size(self):
+        response = self.bulk([
+            {"variant_options": {"Weight": "500 g"}, "sku": "RICE-500", "price": "60", "stock": 3},
+            {"variant_options": {"Weight": "1 kg"}, "sku": "RICE-1K", "price": "110", "stock": 3},
+        ], name="Ponni rice")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(sorted(Product.objects.values_list("pack_size", flat=True)), ["1 kg", "500 g"])
+
+    def test_one_invalid_variant_creates_nothing(self):
+        Product.objects.create(category=self.category, name="Old", slug="old", sku="TAKEN", price=1, stock=1)
+        response = self.bulk([
+            {"variant_options": {"Flavour": "Bubbly"}, "sku": "DM-BUBBLY", "price": "50", "stock": 4},
+            {"variant_options": {"Flavour": "Fruit & Nut"}, "sku": "TAKEN", "price": "60", "stock": 4},
+            {"variant_options": {"Flavour": "Silk"}, "sku": "DM-SILK", "price": "80", "mrp": "70", "stock": 4},
+        ], name="Dairy Milk")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.data["variants"]), {1, 2})
+        self.assertIn("sku", response.data["variants"][1])
+        self.assertIn("mrp", response.data["variants"][2])
+        self.assertEqual(Product.objects.count(), 1)
+
+    def test_duplicate_combinations_and_skus_are_rejected(self):
+        dupe_options = self.bulk([
+            {"variant_options": {"Size": "M"}, "sku": "A", "price": "1", "stock": 1},
+            {"variant_options": {"size": "m"}, "sku": "B", "price": "1", "stock": 1},
+        ])
+        self.assertEqual(dupe_options.status_code, 400)
+        dupe_sku = self.bulk([
+            {"variant_options": {"Size": "M"}, "sku": "A", "price": "1", "stock": 1},
+            {"variant_options": {"Size": "L"}, "sku": "a", "price": "1", "stock": 1},
+        ])
+        self.assertEqual(dupe_sku.status_code, 400)
+        no_options = self.bulk([{"variant_options": {}, "sku": "A", "price": "1", "stock": 1}])
+        self.assertEqual(no_options.status_code, 400)
+        self.assertFalse(Product.objects.exists())
+
+    def test_shared_and_per_variant_images(self):
+        import json
+        with TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            response = self.client.post("/api/v1/admin/products/bulk-variants/", {
+                "product": json.dumps({"name": "Kurti", "category": self.category.pk}),
+                "variants": json.dumps([
+                    {"variant_options": {"Colour": "Blue"}, "sku": "K-BLUE", "price": "500", "stock": 2},
+                    {"variant_options": {"Colour": "Green"}, "sku": "K-GREEN", "price": "500", "stock": 2},
+                ]),
+                "image": SimpleUploadedFile("shared.png", PNG_BYTES, content_type="image/png"),
+                "variant_image_1": SimpleUploadedFile("green.png", PNG_BYTES + b"green", content_type="image/png"),
+            }, format="multipart")
+        self.assertEqual(response.status_code, 201, response.data)
+        blue, green = Product.objects.order_by("sku")
+        self.assertEqual(bytes(blue.image_data), PNG_BYTES)
+        self.assertEqual(bytes(green.image_data), PNG_BYTES + b"green")
+
+    def test_existing_group_and_storefront_variant_list(self):
+        first = Product.objects.create(category=self.category, name="Shirt – S", slug="shirt-s", sku="SH-S", price=300, stock=2, variant_group="shirt", variant_options={"Size": "S"})
+        response = self.bulk([{"variant_options": {"Size": "XL"}, "sku": "SH-XL", "price": "350", "stock": 1}], name="Shirt", variant_group="shirt")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.client.force_authenticate(user=None)
+        detail = self.client.get(f"/api/v1/products/{first.pk}/")
+        self.assertEqual([row["variant_options"] for row in detail.data["variants"]], [{"Size": "S"}, {"Size": "XL"}])
+
+    def test_single_product_variant_options_are_validated(self):
+        product = Product.objects.create(category=self.category, name="Cap", slug="cap", sku="CAP", price=100, stock=1)
+        ok = self.client.patch(f"/api/v1/admin/products/{product.pk}/", {"variant_options": {" Colour ": " Black "}}, format="json")
+        self.assertEqual(ok.status_code, 200, ok.data)
+        product.refresh_from_db()
+        self.assertEqual(product.variant_options, {"Colour": "Black"})
+        for bad in (["Black"], {"Colour": ""}, {"A": "1", "B": "2", "C": "3", "D": "4"}):
+            self.assertEqual(self.client.patch(f"/api/v1/admin/products/{product.pk}/", {"variant_options": bad}, format="json").status_code, 400, bad)
+        multipart = self.client.patch(f"/api/v1/admin/products/{product.pk}/", {"variant_options": '{"Size": "Free size"}'}, format="multipart")
+        self.assertEqual(multipart.status_code, 200, multipart.data)
+        self.assertEqual(multipart.data["variant_options"], {"Size": "Free size"})
+        admin_filter = self.client.get("/api/v1/admin/products/", {"variant_group": "none"})
+        self.assertEqual(admin_filter.data["count"] if isinstance(admin_filter.data, dict) else len(admin_filter.data), 0)
+
+    def test_customers_cannot_bulk_create(self):
+        customer = User.objects.create_user(email="shopper@example.test", password="Test-password-123!", phone="9876500192")
+        self.client.force_authenticate(customer)
+        self.assertEqual(self.bulk([{"variant_options": {"Size": "M"}, "sku": "X", "price": "1", "stock": 1}]).status_code, 403)
+
+
+class GroupedVariantListingTests(TestCase):
+    """?group_variants=1 shows one card per variant group, opening the cheapest matching variant."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.clothing = Category.objects.create(name="Clothing", slug="clothing")
+        self.sweets = Category.objects.create(name="Chocolates", slug="chocolates")
+
+    def product(self, name, price, group="", options=None, stock=5, category=None, **extra):
+        return Product.objects.create(
+            category=category or self.clothing, name=name, slug=name.lower().replace(" ", "-").replace("/", ""),
+            sku=name.upper().replace(" ", "-"), price=price, stock=stock, variant_group=group,
+            variant_options=options or {}, **extra,
+        )
+
+    def listing(self, **params):
+        response = self.client.get("/api/v1/products/", {"group_variants": "1", **params})
+        self.assertEqual(response.status_code, 200)
+        return response.data["results"]
+
+    def test_one_card_per_group_using_the_cheapest_in_stock_variant(self):
+        self.product("Tee M Red", "399", "tee", {"Size": "M", "Colour": "Red"})
+        cheapest = self.product("Tee S Red", "349", "tee", {"Size": "S", "Colour": "Red"})
+        self.product("Tee XS Red", "299", "tee", {"Size": "XS", "Colour": "Red"}, stock=0)
+        self.product("Tee L Red", "449", "tee", {"Size": "L", "Colour": "Red"})
+        loose = self.product("Socks", "99")
+        results = self.listing()
+        self.assertEqual(sorted(row["id"] for row in results), sorted([cheapest.pk, loose.pk]))
+        tee = next(row for row in results if row["id"] == cheapest.pk)
+        self.assertEqual(tee["variant_summary"], {"count": 3, "price_min": "349.00", "price_max": "449.00", "attributes": ["Size", "Colour"]})
+        self.assertIsNone(next(row for row in results if row["id"] == loose.pk)["variant_summary"])
+
+    def test_filters_pick_the_cheapest_matching_variant_and_counts_stay_whole(self):
+        self.product("Dairy Milk Classic", "40", "dm", {"Flavour": "Classic"}, category=self.sweets)
+        bubbly = self.product("Dairy Milk Bubbly", "50", "dm", {"Flavour": "Bubbly"}, category=self.sweets)
+        results = self.listing(search="bubbly")
+        self.assertEqual([row["id"] for row in results], [bubbly.pk])
+        self.assertEqual(results[0]["variant_summary"]["count"], 2)
+        deal = self.listing(collection="deals")
+        self.assertEqual(deal, [])
+        bubbly.mrp = "60"
+        bubbly.save()
+        self.assertEqual([row["id"] for row in self.listing(collection="deals")], [bubbly.pk])
+
+    def test_count_and_pagination_count_groups_not_variants(self):
+        for size, price in (("S", "300"), ("M", "310"), ("L", "320")):
+            self.product(f"Tee {size}", price, "tee", {"Size": size})
+        self.product("Socks", "99")
+        response = self.client.get("/api/v1/products/", {"group_variants": "1", "ordering": "-price", "page_size": 1})
+        self.assertEqual(response.data["count"], 2)
+        self.assertEqual(response.data["results"][0]["name"], "Tee S")
+
+    def test_without_the_flag_or_for_exact_lookups_every_variant_is_listed(self):
+        small = self.product("Tee S", "300", "tee", {"Size": "S"})
+        medium = self.product("Tee M", "310", "tee", {"Size": "M"})
+        self.assertEqual(len(self.client.get("/api/v1/products/").data["results"]), 2)
+        self.assertEqual(len(self.listing(ids=f"{small.pk},{medium.pk}")), 2)
+        self.assertEqual(len(self.listing(variant_group="tee")), 2)
+        self.assertIsNone(self.client.get(f"/api/v1/products/{small.pk}/").data["variant_summary"])

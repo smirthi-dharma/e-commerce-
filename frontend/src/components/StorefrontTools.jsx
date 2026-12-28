@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ChevronDown, Clock3, MapPin, Mic, MicOff, Search, X } from 'lucide-react'
 import api from '../services/api'
+import { groupName } from '../utils/productVariants'
 import { useAuth } from '../context/AuthContext'
 
 export const money = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value) || 0)
@@ -69,7 +70,7 @@ export function StoreSearch() {
     const controller = new AbortController()
     setStatus('Searching…')
     setResults([])
-    const timer = setTimeout(() => api.get('/products/', { params: { search: query.trim(), page_size: 5 }, signal: controller.signal }).then(({ data }) => {
+    const timer = setTimeout(() => api.get('/products/', { params: { search: query.trim(), page_size: 5, group_variants: 1 }, signal: controller.signal }).then(({ data }) => {
       if (controller.signal.aborted) return
       const rows = data.results || data
       setResults(rows); setStatus(rows.length ? '' : 'No matches. Try a product or category name.')
@@ -82,7 +83,7 @@ export function StoreSearch() {
   return <div className="store-search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }} onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}>
     <form className="search-box" role="search" onSubmit={e => { e.preventDefault(); search(query) }}><input aria-label="Search products" aria-controls={open ? 'search-suggestions' : undefined} placeholder="Search for milk, rice, everyday essentials…" value={query} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true) }} />{query && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => setQuery('')}><X size={16} /></button>}{voice.supported && <button type="button" className={`search-tool${voice.listening ? ' listening' : ''}`} aria-label={voice.listening ? 'Stop voice search' : 'Search by voice'} aria-pressed={voice.listening} onClick={() => { setOpen(false); voice.listening ? voice.stop() : voice.start() }}>{voice.listening ? <MicOff size={19} /> : <Mic size={19} />}</button>}<button type="submit" aria-label="Search products"><Search size={21} aria-hidden="true" /></button></form>
     {(voice.listening || voice.error) && <div className="voice-panel" role="status"><span className="voice-dot">{voice.error ? <MicOff size={20} /> : <Mic size={20} />}</span><p>{voice.error || (voice.heard ? `“${voice.heard}”` : 'Listening… say what you need')}{!voice.error && <small>For example “tomato”, “ponni rice” or “பால்”</small>}</p>{voice.error ? <button type="button" className="text-button" onClick={voice.clearError}>OK</button> : <div className="voice-langs" role="group" aria-label="Voice search language">{VOICE_LANGUAGES.map(lang => <button type="button" key={lang.code} aria-pressed={voice.language === lang.code} onClick={() => voice.switchLanguage(lang.code)}>{lang.label}</button>)}</div>}</div>}
-    {open && <div className="search-suggestions" id="search-suggestions"><strong>{query.trim() ? 'Matching products' : recent.length ? 'Recent searches' : 'Find your everyday favourites'}</strong>{status && <p role="status">{status}</p>}{query.trim() ? results.map(p => <Link key={p.id} to={`/products/${p.id}`} onClick={() => { remember(query.trim()); setOpen(false) }}><Search size={16} /><span>{p.name}</span><small>{money(p.price)}</small></Link>) : (recent.length ? recent : ['Rice', 'Milk', 'Snacks']).map(term => <button type="button" key={term} onClick={() => search(term)}><Clock3 size={16} />{term}<ArrowRight size={14} /></button>)}</div>}
+    {open && <div className="search-suggestions" id="search-suggestions"><strong>{query.trim() ? 'Matching products' : recent.length ? 'Recent searches' : 'Find your everyday favourites'}</strong>{status && <p role="status">{status}</p>}{query.trim() ? results.map(p => <Link key={p.id} to={`/products/${p.id}`} onClick={() => { remember(query.trim()); setOpen(false) }}><Search size={16} /><span>{p.variant_summary ? groupName(p) : p.name}</span><small>{money(p.price)}</small></Link>) : (recent.length ? recent : ['Rice', 'Milk', 'Snacks']).map(term => <button type="button" key={term} onClick={() => search(term)}><Clock3 size={16} />{term}<ArrowRight size={14} /></button>)}</div>}
   </div>
 }
 

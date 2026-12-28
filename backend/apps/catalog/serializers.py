@@ -9,6 +9,37 @@ IMAGE_SIGNATURES = {
     "image/webp": lambda content: content.startswith(b"RIFF") and content[8:12] == b"WEBP",
 }
 
+MAX_VARIANT_ATTRIBUTES = 3
+
+
+def clean_variant_options(value):
+    """Variant options are a small {attribute: value} map such as {"Size": "M", "Colour": "Red"}."""
+    if value in (None, ""):
+        return {}
+    if isinstance(value, str):
+        import json
+        try:
+            value = json.loads(value)
+        except ValueError:
+            raise serializers.ValidationError("Send variant options as an object, e.g. {\"Size\": \"M\"}.")
+    if not isinstance(value, dict):
+        raise serializers.ValidationError("Send variant options as an object, e.g. {\"Size\": \"M\"}.")
+    if len(value) > MAX_VARIANT_ATTRIBUTES:
+        raise serializers.ValidationError(f"Use at most {MAX_VARIANT_ATTRIBUTES} variant types (for example size, colour and fit).")
+    cleaned = {}
+    for name, option in value.items():
+        name = str(name).strip()
+        option = str(option if option is not None else "").strip()
+        if not name or not option:
+            raise serializers.ValidationError("Each variant type needs a name and a value.")
+        if len(name) > 30 or len(option) > 40:
+            raise serializers.ValidationError("Keep variant types under 30 characters and values under 40.")
+        if name.casefold() in {key.casefold() for key in cleaned}:
+            raise serializers.ValidationError(f"The variant type {name} is listed twice.")
+        cleaned[name] = option
+    return cleaned
+
+
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
@@ -27,12 +58,28 @@ class ProductSerializer(serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField()
     display_badge = serializers.SerializerMethodField()
     variants = serializers.SerializerMethodField()
+    variant_summary = serializers.SerializerMethodField()
+
+    def get_variant_summary(self, obj):
+        # Only set on shop listings that show one card per variant group (?group_variants=1).
+        count = getattr(obj, "variant_count", None)
+        if not count or count < 2:
+            return None
+        return {
+            "count": count,
+            "price_min": f"{obj.variant_price_min:.2f}",
+            "price_max": f"{obj.variant_price_max:.2f}",
+            "attributes": list((obj.variant_options or {}).keys()),
+        }
 
     def get_variants(self, obj):
         if not obj.variant_group or not self.context.get("detail"):
             return []
         from .availability import sale_date_filter
-        return list(Product.objects.filter(sale_date_filter(), variant_group=obj.variant_group, is_active=True, category__is_active=True, stock__gt=0).order_by("price").values("id", "name", "pack_size", "price"))
+        return list(Product.objects.filter(sale_date_filter(), variant_group=obj.variant_group, is_active=True, category__is_active=True, stock__gt=0).order_by("price", "pk").values("id", "name", "pack_size", "price", "variant_options"))
+
+    def validate_variant_options(self, value):
+        return clean_variant_options(value)
 
     def validate_gallery(self, value):
         if not isinstance(value, list) or len(value) > 8:
@@ -43,7 +90,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "name", "slug", "sku", "description", "pack_size", "price", "wholesale_price", "wholesale_min_quantity", "regular_price", "mrp", "mrp_is_sample", "badge", "display_badge", "image_is_illustration", "stock", "in_stock", "image_url", "is_active", "is_featured", "category", "category_name", "brand", "variant_group", "search_keywords", "unit_price_label", "ingredients", "nutrition", "storage_instructions", "gallery", "variants"]
+        fields = ["id", "name", "slug", "sku", "description", "pack_size", "price", "wholesale_price", "wholesale_min_quantity", "regular_price", "mrp", "mrp_is_sample", "badge", "display_badge", "image_is_illustration", "stock", "in_stock", "image_url", "is_active", "is_featured", "category", "category_name", "brand", "variant_group", "variant_options", "search_keywords", "unit_price_label", "ingredients", "nutrition", "storage_instructions", "gallery", "variants", "variant_summary"]
 
     def validate(self, attrs):
         price = attrs.get("price", getattr(self.instance, "price", None))

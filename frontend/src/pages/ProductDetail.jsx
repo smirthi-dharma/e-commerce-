@@ -7,6 +7,25 @@ import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 import api, { errorMessage } from '../services/api'
 import PolicyLink from '../components/PolicyLink'
+import '../variants.css'
+import { attributeValues, pickVariant } from '../utils/productVariants'
+
+// Size / colour / flavour / weight buttons. Each option is its own product, so picking one opens it.
+function VariantPicker({ product }) {
+  const attributes = attributeValues(product.variants)
+  const single = attributes.length === 1
+  return <div className="variant-picker">{attributes.map(([attribute, values]) => <div className="variant-picker-group" role="group" aria-label={`Choose ${attribute}`} key={attribute}>
+    <span>{attribute}: <strong>{product.variant_options?.[attribute] || 'Choose'}</strong></span>
+    <div>{values.map((value) => {
+      const target = pickVariant(product.variants, product, attribute, value)
+      const selected = product.variant_options?.[attribute] === value
+      const exact = target && Object.entries(product.variant_options || {}).every(([name, option]) => name === attribute || target.variant_options?.[name] === option)
+      return <Link key={value} to={`/products/${target.id}`} replace aria-current={selected ? 'true' : undefined} className={exact ? undefined : 'is-other-combination'} title={exact ? undefined : `Available as ${Object.values(target.variant_options).join(' / ')}`}>
+        {value}{single && <small>₹{Number(target.price).toFixed(0)}</small>}
+      </Link>
+    })}</div>
+  </div>)}</div>
+}
 
 export default function ProductDetail() {
   const { id } = useParams()
@@ -43,7 +62,7 @@ export default function ProductDetail() {
   return <section className="wrap section detail-layout">
     <Link to="/products" className="text-link back-link"><ArrowLeft size={16} /> Back to shopping</Link>
     <div className="detail-image"><ProductImage key={`${product.id}-${photo}`} product={photo ? { ...product, image_url: photo } : product} />{product.gallery?.length > 0 && <div className="product-gallery">{[product.image_url, ...product.gallery].filter(Boolean).map((url, index) => <button type="button" key={url} aria-label={`View product photo ${index + 1}`} onClick={() => setPhoto(url)}><img src={url} alt="" /></button>)}</div>}</div>
-    <div className="detail-info"><span className="eyebrow">{product.category_name}</span><h1>{product.name}</h1>{product.brand && <p>{product.brand}</p>}<p>{product.pack_size}{product.unit_price_label && ` · ${product.unit_price_label}`}</p>{product.variants?.length > 1 && <nav className="pack-options" aria-label="Choose pack size">{product.variants.map(variant => <Link aria-current={variant.id === product.id ? 'page' : undefined} key={variant.id} to={`/products/${variant.id}`}>{variant.pack_size || variant.name} · ₹{variant.price}</Link>)}</nav>}{product.display_badge && <span className={`catalogue-badge detail-badge badge-${product.badge}`}>{product.display_badge}</span>}{product.image_is_illustration && <small className="illustration-note">Illustrative image; actual packaging may vary.</small>}<ProductPrice product={product} /><WholesaleNudge product={product} quantity={quantity} /><p>{product.description || 'An everyday essential, selected for your home.'}</p>{[['Ingredients', product.ingredients], ['Nutrition', product.nutrition], ['Storage', product.storage_instructions]].filter(([, value]) => value).map(([label, value]) => <details key={label}><summary>{label}</summary><p>{value}</p></details>)}<p className={inStock ? 'stock-ok' : 'stock-note'}>{inStock ? 'In stock · Ready for your basket' : 'Currently unavailable'}</p>
+    <div className="detail-info"><span className="eyebrow">{product.category_name}</span><h1>{product.name}</h1>{product.brand && <p>{product.brand}</p>}<p>{product.pack_size}{product.unit_price_label && ` · ${product.unit_price_label}`}</p>{product.variants?.length > 1 && Object.keys(product.variant_options || {}).length > 0 && <VariantPicker product={product} />}{product.variants?.length > 1 && !Object.keys(product.variant_options || {}).length && <nav className="pack-options" aria-label="Choose pack size">{product.variants.map(variant => <Link aria-current={variant.id === product.id ? 'page' : undefined} key={variant.id} to={`/products/${variant.id}`}>{variant.pack_size || variant.name} · ₹{variant.price}</Link>)}</nav>}{product.display_badge && <span className={`catalogue-badge detail-badge badge-${product.badge}`}>{product.display_badge}</span>}{product.image_is_illustration && <small className="illustration-note">Illustrative image; actual packaging may vary.</small>}<ProductPrice product={product} /><WholesaleNudge product={product} quantity={quantity} /><p>{product.description || 'An everyday essential, selected for your home.'}</p>{[['Ingredients', product.ingredients], ['Nutrition', product.nutrition], ['Storage', product.storage_instructions]].filter(([, value]) => value).map(([label, value]) => <details key={label}><summary>{label}</summary><p>{value}</p></details>)}<p className={inStock ? 'stock-ok' : 'stock-note'}>{inStock ? 'In stock · Ready for your basket' : 'Currently unavailable'}</p>
     <div className="detail-purchase">{quantity ? <><div className="quantity-control detail-stepper"><button type="button" aria-label={`Decrease ${product.name} quantity`} onClick={() => setQuantity(product.id, quantity - 1)}><Minus size={18} /></button><span aria-live="polite">{quantity}</span><button type="button" aria-label={`Increase ${product.name} quantity`} disabled={!inStock || quantity >= Math.min(product.stock, 99)} onClick={() => add(product)}><Plus size={18} /></button></div><Link className="button primary" to="/cart"><ShoppingBasket size={18} /> View basket</Link></> : <button className="button primary" disabled={!inStock} onClick={() => add(product)}><Plus size={18} />{inStock ? 'Add to basket' : 'Out of stock'}</button>}</div>
     {quantity > 0 && <p className="basket-confirmation" role="status"><Check size={16} /> {quantity} in your basket</p>}
     <button className="button secondary wishlist-save" type="button" disabled={saving || saved} onClick={saveToWishlist}><Heart size={16} fill={saved ? 'currentColor' : 'none'} />{saving ? 'Saving…' : saved ? 'Saved to wishlist' : 'Save to wishlist'}</button><p><PolicyLink className="text-link" policy="delivery">Delivery details & charges</PolicyLink></p>{error && <ErrorState message={error} />}</div>

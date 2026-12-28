@@ -18,6 +18,12 @@ class Category(models.Model):
 class Product(models.Model):
     brand = models.CharField(max_length=100, blank=True)
     variant_group = models.CharField(max_length=100, blank=True, db_index=True)
+    # What makes this product one variant of its group, e.g. {"Size": "M", "Colour": "Red"},
+    # {"Flavour": "Bubbly"} or {"Weight": "1 kg"}. Each variant is its own product row, so it
+    # keeps its own SKU, price and stock, and baskets, orders and invoices need no changes.
+    # db_default keeps inserts that omit the column working, e.g. the previous deployment
+    # between applying this migration and releasing the code that uses it.
+    variant_options = models.JSONField(default=dict, db_default=models.Value({}, output_field=models.JSONField()), blank=True)
     search_keywords = models.CharField(max_length=500, blank=True)
     unit_price_label = models.CharField(max_length=100, blank=True)
     ingredients = models.TextField(blank=True)
